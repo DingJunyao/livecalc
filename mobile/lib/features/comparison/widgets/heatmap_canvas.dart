@@ -6,6 +6,8 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show Factory;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart' as fm;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -126,6 +128,13 @@ class HeatmapCanvas extends ConsumerStatefulWidget {
 }
 
 class _HeatmapCanvasState extends ConsumerState<HeatmapCanvas> {
+  /// [apple.AppleMap] 是平台视图；在 ListView / TabBarView 等滚动容器内，
+  /// 必须用 eager 手势识别器赢得手势竞技场，否则拖动与双指缩放会被父级
+  /// 滚动消费（与商家地图 apple_merchant_map 同一手法）。
+  final Set<Factory<OneSequenceGestureRecognizer>> _gestureRecognizers = {
+    Factory<EagerGestureRecognizer>(() => EagerGestureRecognizer()),
+  };
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -148,6 +157,7 @@ class _HeatmapCanvasState extends ConsumerState<HeatmapCanvas> {
             child: SizedBox(
               height: 420,
               child: apple.AppleMap(
+                gestureRecognizers: _gestureRecognizers,
                 initialCameraPosition: apple.CameraPosition(
                   target: points.isEmpty
                       ? const apple.LatLng(34.5, 113.6)

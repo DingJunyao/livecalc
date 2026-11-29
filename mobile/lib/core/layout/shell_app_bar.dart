@@ -119,7 +119,7 @@ class ShellAppBar extends StatelessWidget implements PreferredSizeWidget {
           actionsPadding ?? Theme.of(context).appBarTheme.actionsPadding;
       effectiveActionsPadding = (baseActionsPadding ?? EdgeInsets.zero)
               .resolve(Directionality.of(context)) +
-          (shift as EdgeInsets);
+          shift;
     }
     // 竖条形态：标题栏只留标题（与 bottom，如 TabBar）。
     return AppBar(

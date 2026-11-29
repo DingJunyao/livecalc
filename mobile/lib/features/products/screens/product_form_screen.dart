@@ -5,7 +5,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/layout/shell_app_bar.dart';
-import '../../../core/layout/shell_chrome.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/models/entity_unit.dart';
 import '../../../shared/models/nutrition.dart';

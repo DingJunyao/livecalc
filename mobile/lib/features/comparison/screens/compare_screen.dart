@@ -140,6 +140,10 @@ class _CompareScreenState extends ConsumerState<CompareScreen>
       ),
       body: TabBarView(
         controller: _tabController,
+        // 禁用横滑切换：热力图 tab 的地图手势（单指拖动 / 双指缩放）会被
+        // TabBarView 的横向拖拽识别器抢走，表现为地图拖不动、缩不了放。
+        // 与 web 端 v-tabs 一致，仅点击切换。
+        physics: const NeverScrollableScrollPhysics(),
         children: [
           _OverviewTab(
               state: state,

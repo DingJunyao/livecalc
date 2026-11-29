@@ -116,8 +116,6 @@ const _innerPortraitTallCluster = _Pose(
   FakeViewPadding(top: 11, right: 10, bottom: 21),
 );
 
-void _mockDuoLayout(_Pose pose) => _mockDuoLayoutWith(() => pose);
-
 /// [pose] 每次查询时取值，测试中途可以换姿态（模拟系统上报的变化）。
 void _mockDuoLayoutWith(_Pose Function() pose) {
   const channel = MethodChannel('com.a4ding.livecalc/duo_layout');

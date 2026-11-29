@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/layout/shell_app_bar.dart';
-import '../../../core/layout/shell_chrome.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../l10n/app_localizations.dart';
