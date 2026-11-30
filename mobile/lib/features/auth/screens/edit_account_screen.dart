@@ -218,8 +218,14 @@ class _EditAccountScreenState extends ConsumerState<EditAccountScreen> {
                         foregroundImage: user?.avatarUrl != null
                             ? NetworkImage(user!.avatarUrl!)
                             : null,
-                        onForegroundImageError:
-                            user?.avatarUrl == null ? null : (_, __) {},
+                        onForegroundImageError: user?.avatarUrl == null
+                            ? null
+                            : (error, stack) {
+                                // 清掉失败缓存，允许下次重建重试（同 profile_screen）
+                                NetworkImage(user!.avatarUrl!).evict();
+                                debugPrint(
+                                    '[avatar] load failed: ${user.avatarUrl} -> $error');
+                              },
                         child: Text(initial,
                             style: theme.textTheme.headlineMedium),
                       ),

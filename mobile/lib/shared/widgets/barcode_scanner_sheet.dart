@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'app_bottom_sheet.dart' show showAppBottomSheet;
 import '../../l10n/app_localizations.dart';
 
 Future<String?> showBarcodeScannerSheet(BuildContext context) {
-  return showModalBottomSheet<String>(
+  return showAppBottomSheet<String>(
     context: context,
-    isScrollControlled: true,
     backgroundColor: Colors.black,
     builder: (_) => const _BarcodeScannerSheet(),
   );

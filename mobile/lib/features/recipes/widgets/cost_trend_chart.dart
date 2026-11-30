@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/i18n/app_formatters.dart' hide formatMoney;
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
 import '../../../shared/models/computed_price_point.dart';
 import '../../../shared/utils/smooth_path.dart';
 import '../../../shared/utils/currency_fmt.dart';
@@ -57,6 +58,13 @@ class CostTrendChart extends StatefulWidget {
   /// 综合口径的真实记录日（只在有记录的日子画点）
   final Set<String> recordDays;
 
+  /// 初始时间区间（天）。父组件持有口径时传入，重建后下拉不回跳默认 30 天。
+  final int? initialRangeDays;
+
+  /// 是否显示「综合 / 按商家」与序列多选控件。
+  /// 跨地区对比页关掉：地区一律跟随页面顶部已选地区，不再另外给地区筛选。
+  final bool showSeriesSelector;
+
   const CostTrendChart({
     super.key,
     required this.points,
@@ -74,6 +82,8 @@ class CostTrendChart extends StatefulWidget {
     this.compareSuffixBuilder,
     this.initialCompareMode = false,
     this.recordDays = const {},
+    this.initialRangeDays,
+    this.showSeriesSelector = true,
   });
 
   @override
@@ -88,13 +98,33 @@ String _formatDate(String value, {bool short = false}) {
   return short ? formatShortDate(date) : formatDate(date);
 }
 
+/// 天数区间 → 枚举（下拉展示用）。year/all 都收敛到 365。
+_Range _rangeForDays(int? days) {
+  switch (days) {
+    case 7:
+      return _Range.week;
+    case 30:
+      return _Range.month;
+    case 90:
+      return _Range.quarter;
+    case 365:
+      return _Range.year;
+    default:
+      return _Range.month;
+  }
+}
+
 class _CostTrendChartState extends State<CostTrendChart> {
-  _Range _selected = _Range.month;
+  late _Range _selected = _rangeForDays(widget.initialRangeDays);
   int? _touchIndex;
   late TrendViewMode _viewMode;
   final Set<int> _selectedMerchants = {};
 
   bool get _canCompareMerchants => widget.merchantSeries.length >= 2;
+
+  /// 是否展示「综合 / 按商家」切换与序列多选（对比页关掉，只画全部序列）。
+  bool get _showSeriesControls =>
+      _canCompareMerchants && widget.showSeriesSelector;
 
   @override
   void initState() {
@@ -119,13 +149,32 @@ class _CostTrendChartState extends State<CostTrendChart> {
     if (!_canCompareMerchants && _viewMode == TrendViewMode.merchant) {
       _viewMode = TrendViewMode.overall;
     }
+    // 父级口径变化（例如请求失败回退）时同步下拉，避免「选了但数据没变」
+    final days = widget.initialRangeDays;
+    if (days != null && _rangeForDays(days) != _selected) {
+      _selected = _rangeForDays(days);
+    }
+    // 不展示选择器时保持全选（新增/移除对比项后自动跟上；集合相同则不动）
+    if (!widget.showSeriesSelector && _canCompareMerchants) {
+      final ids = widget.merchantSeries.map((e) => e.merchantId).toSet();
+      if (_selectedMerchants.length != ids.length ||
+          !_selectedMerchants.containsAll(ids)) {
+        _selectedMerchants
+          ..clear()
+          ..addAll(ids);
+      }
+    }
   }
 
   /// 默认选中记录数最多的前 3 家（防线条过多）；已选过则不覆盖。
+  /// 不展示序列选择器时（对比页）全选：序列集合本身就是页面已选地区。
   void _syncDefaultMerchants() {
     if (!_canCompareMerchants || _selectedMerchants.isNotEmpty) return;
     _selectedMerchants.addAll(
-      widget.merchantSeries.take(3).map((e) => e.merchantId),
+      (widget.showSeriesSelector
+              ? widget.merchantSeries.take(3)
+              : widget.merchantSeries)
+          .map((e) => e.merchantId),
     );
   }
 
@@ -151,7 +200,7 @@ class _CostTrendChartState extends State<CostTrendChart> {
             ),
             const SizedBox(width: 8),
             // 「综合 / 按商家」与时间区间一样做成下拉（≥2 家商家时出现）
-            if (_canCompareMerchants) ...[
+            if (_showSeriesControls) ...[
               _buildModeToggle(),
               const SizedBox(width: 6),
             ],
@@ -193,7 +242,7 @@ class _CostTrendChartState extends State<CostTrendChart> {
           ),
         // 「按商家」时用下拉选择要对比的商家（多选，默认记录数最多的前 3 家）。
         // 不再用单行 chips：横向滚动既看不出能拖，屏幕窄时也难操作。
-        if (_canCompareMerchants && _viewMode == TrendViewMode.merchant) ...[
+        if (_showSeriesControls && _viewMode == TrendViewMode.merchant) ...[
           const SizedBox(height: 6),
           _buildMerchantSelector(theme),
         ],
@@ -265,9 +314,8 @@ class _CostTrendChartState extends State<CostTrendChart> {
 
   Future<void> _openMerchantPicker() async {
     final l10n = AppLocalizations.of(context);
-    final picked = await showModalBottomSheet<Set<int>>(
+    final picked = await showAppBottomSheet<Set<int>>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) {
         final temp = Set<int>.from(_selectedMerchants);
         return StatefulBuilder(
@@ -371,14 +419,14 @@ class _CostTrendChartState extends State<CostTrendChart> {
               DropdownMenuItem(value: r, child: Text(_rangeLabel(r, l10n))))
           .toList(),
       onChanged: (r) {
-        if (r == null) return;
+        if (r == null || r == _selected) return;
         setState(() => _selected = r);
         final days = switch (r) {
           _Range.week => 7,
           _Range.month => 30,
           _Range.quarter => 90,
           _Range.year => 365,
-          _Range.all => 3650,
+          _Range.all => 3650, // 后端取数窗口一年，父级会收敛到 365
         };
         widget.onRangeChange?.call(days);
       },

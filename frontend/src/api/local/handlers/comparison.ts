@@ -231,7 +231,7 @@ export async function getComparisonRegions(_params: Record<string, string>, _que
 /** GET /comparison/summary?region_ids=&days= — 各地区概览。 */
 export async function getComparisonSummary(_params: Record<string, string>, query?: any): Promise<any> {
   const regionIds = parseIds(query?.region_ids, MAX_REGIONS)
-  const days = Math.min(Math.max(parseInt(String(query?.days || '30'), 10) || 30, 7), 90)
+  const days = Math.min(Math.max(parseInt(String(query?.days || '30'), 10) || 30, 7), 365)
   const ctx = await loadContext()
   const allRegions: any[] = await getAll('regions')
 

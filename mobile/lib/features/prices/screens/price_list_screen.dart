@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/layout/shell_app_bar.dart';
 import '../../../core/layout/shell_chrome.dart';
 import '../../../shared/providers/calc_context_provider.dart';
+import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
 import '../../../shared/widgets/calc_context_menu_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -309,9 +310,8 @@ class _PriceListScreenState extends ConsumerState<PriceListScreen> {
 
   void _showFilterDialog(ThemeData theme, PriceListState state) {
     final merchantState = ref.read(merchantListProvider);
-    showModalBottomSheet(
+    showAppBottomSheet(
       context: context,
-      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

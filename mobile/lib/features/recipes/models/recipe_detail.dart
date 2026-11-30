@@ -1,4 +1,4 @@
-import '../../../core/api/api_client.dart';
+import '../../../shared/utils/image_url.dart';
 
 double? _toDoubleOrNull(dynamic v) {
   if (v == null) return null;
@@ -25,11 +25,8 @@ String? _firstImageUrl(Map<String, dynamic> json) {
       ? json['image_urls'] as List
       : (json['images'] is List ? json['images'] as List : null);
   if (urls == null || urls.isEmpty) return null;
-  final raw = urls.first?.toString();
-  if (raw == null || raw.isEmpty) return null;
-  if (raw.startsWith('http')) return raw;
-  final base = ApiClient.instance.baseUrl;
-  return base.isEmpty ? raw : '$base$raw';
+  final url = resolveImageUrl(urls.first?.toString());
+  return url.isEmpty ? null : url;
 }
 
 /// 解析完整图片 URL 列表（image_urls 已是完整 URL；兼容 images 相对路径）
@@ -38,36 +35,14 @@ List<String> _imageUrls(Map<String, dynamic> json) {
       ? json['image_urls'] as List
       : (json['images'] is List ? json['images'] as List : null);
   if (urls == null) return const [];
-  final base = ApiClient.instance.baseUrl;
   return urls
-      .map((e) => e?.toString() ?? '')
+      .map((e) => resolveImageUrl(e?.toString()))
       .where((s) => s.isNotEmpty)
-      .map((s) => s.startsWith('http') ? s : (base.isEmpty ? s : '$base$s'))
       .toList();
 }
 
-String _imageUrlForKey(String key) {
-  if (key.startsWith('http://') || key.startsWith('https://')) return key;
-  final base = ApiClient.instance.baseUrl;
-  if (key.startsWith('/api/v1/static/images/')) {
-    return base.isEmpty ? key : '$base$key';
-  }
-  if (key.startsWith('/static/images/')) {
-    final imageKey = key.substring('/static/images/'.length);
-    return base.isEmpty
-        ? '/api/v1/images/$imageKey'
-        : '$base/api/v1/images/$imageKey';
-  }
-  if (key.startsWith('/api/v1/images/')) {
-    return base.isEmpty ? key : '$base$key';
-  }
-  final imageKey = key.startsWith('/static/images/')
-      ? key.substring('/static/images/'.length)
-      : (key.startsWith('/') ? key.substring(1) : key);
-  final encodedKey = imageKey.split('/').map(Uri.encodeComponent).join('/');
-  final path = '/api/v1/images/$encodedKey';
-  return base.isEmpty ? path : '$base$path';
-}
+/// 图片 key → 可加载 URL（旧格式/绝对 URL/storage key 统一走 resolveImageUrl）。
+String _imageUrlForKey(String key) => resolveImageUrl(key);
 
 class QuantityRange {
   final double min;

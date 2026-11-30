@@ -15,6 +15,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/utils/entity_unit_names.dart';
 import '../../../shared/providers/calc_context_provider.dart';
 import '../../../shared/utils/currency_fmt.dart';
+import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet, sheetListMaxHeight;
 import '../../../shared/widgets/adaptive_tab_bar.dart';
 import '../../../shared/widgets/app_back_button.dart';
 import '../../../shared/widgets/calc_context_menu_button.dart';
@@ -628,10 +629,8 @@ class _PlannerEditScreenState extends ConsumerState<PlannerEditScreen> {
   }
 
   Future<_PlanEntitySelection?> _showEntityPicker(_PlanEntityType initialType) {
-    return showModalBottomSheet<_PlanEntitySelection>(
+    return showAppBottomSheet<_PlanEntitySelection>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (_) => _PlanEntityPicker(initialType: initialType),
     );
   }
@@ -1002,7 +1001,8 @@ class _PlanEntityPickerState extends State<_PlanEntityPicker> {
       length: _PlanEntityType.values.length,
       initialIndex: _PlanEntityType.values.indexOf(widget.initialType),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * .88,
+        // 预留键盘高度：搜索框弹键盘后弹层收缩而不是把顶沿顶出屏幕
+        height: sheetListMaxHeight(context, fraction: .88),
         child: Column(
           children: [
             Material(

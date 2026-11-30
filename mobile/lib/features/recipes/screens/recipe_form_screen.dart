@@ -7,11 +7,11 @@ import '../../../core/layout/shell_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/api/api_client.dart';
 import '../../../core/i18n/app_formatters.dart';
 import '../../../l10n/app_localizations.dart';
 import '../models/recipe_detail.dart';
 import '../repositories/recipe_repository.dart';
+import '../../../shared/utils/image_url.dart';
 import '../../../shared/widgets/save_action_button.dart';
 import '../../../shared/widgets/form_exit_guard.dart';
 import '../../profile/providers/save_button_position_provider.dart';
@@ -254,22 +254,8 @@ class _RecipeFormScreenState extends ConsumerState<RecipeFormScreen> {
     ];
   }
 
-  String _fallbackImageUrl(String key) {
-    if (key.startsWith('http://') || key.startsWith('https://')) return key;
-    final base = ApiClient.instance.baseUrl;
-    final path = key.startsWith('/api/v1/static/images/') ||
-            key.startsWith('/api/v1/images/')
-        ? key
-        : '/api/v1/images/${_encodeImageKey(key)}';
-    return base.isEmpty ? path : '$base$path';
-  }
-
-  String _encodeImageKey(String key) {
-    final imageKey = key.startsWith('/static/images/')
-        ? key.substring('/static/images/'.length)
-        : (key.startsWith('/') ? key.substring(1) : key);
-    return imageKey.split('/').map(Uri.encodeComponent).join('/');
-  }
+  /// 旧格式 `/static/images/...`、绝对 URL、storage key 统一走 resolveImageUrl。
+  String _fallbackImageUrl(String key) => resolveImageUrl(key);
 
   Future<void> _loadResultName(int id) async {
     try {

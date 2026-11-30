@@ -84,6 +84,25 @@ void main() {
     expect(noAvatar.avatarUrl, isNull);
   });
 
+  test('avatarUrl 兼容旧格式与绝对 URL（与 web resolveImageUrl 同一规则）', () {
+    // 旧库存量：/static/images/... → 剥前缀走动态端点（Naive 拼接会 404）
+    const legacy = User(
+        id: 1,
+        username: 'a',
+        email: 'a@test.com',
+        avatar: '/static/images/avatars/x.png');
+    expect(legacy.avatarUrl,
+        'https://example.test/api/v1/images/avatars/x.png');
+
+    // 已是绝对 URL（早期迁移写入）：原样使用，不再拼 base
+    const absolute = User(
+        id: 1,
+        username: 'a',
+        email: 'a@test.com',
+        avatar: 'https://static.example.com/lc/avatars/x.png');
+    expect(absolute.avatarUrl, 'https://static.example.com/lc/avatars/x.png');
+  });
+
   test('字段缺失时全部容错（后端旧版本不返回新字段）', () {
     final user = User.fromJson({'id': 3, 'username': 'c'});
     expect(user.email, '');

@@ -400,7 +400,7 @@ async def list_priced_regions(
 async def comparison_summary(
     request: Request,
     region_ids: str = Query(..., description="对比项列表，逗号分隔（≤6，第一个为基准项；支持地区 id 与 s<范围id>）"),
-    days: int = Query(30, ge=7, le=90, description="篮子趋势天数"),
+    days: int = Query(30, ge=7, le=365, description="篮子趋势天数（≤365，取数窗口本就是一年）"),
     db: Session = Depends(get_db),
     current_user=Depends(get_current_user),
     tz: str = Depends(get_timezone),

@@ -43,8 +43,17 @@ class ProfileScreen extends ConsumerWidget {
                     foregroundImage: user?.avatarUrl != null
                         ? NetworkImage(user!.avatarUrl!)
                         : null,
-                    onForegroundImageError:
-                        user?.avatarUrl == null ? null : (_, __) {},
+                    // 加载失败保留首字母兜底，但把 URL 与错误打进日志：
+                    // 之前静默吞掉，排查「头像不显示」时无从下手。
+                    onForegroundImageError: user?.avatarUrl == null
+                        ? null
+                        : (error, stack) {
+                            // 失败项常驻 imageCache：不清理的话，即使之后网络/服务
+                            // 恢复，同一 URL 也不会再重试（真机排查时踩过）。
+                            NetworkImage(user!.avatarUrl!).evict();
+                            debugPrint(
+                                '[avatar] load failed: ${user.avatarUrl} -> $error');
+                          },
                     child: Text(
                         user?.displayName.isNotEmpty == true
                             ? user!.displayName[0]

@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import '../../../core/layout/shell_app_bar.dart';
 import '../../../shared/providers/calc_context_provider.dart';
+import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
 import '../../../shared/widgets/calc_context_menu_button.dart';
 import '../../../l10n/app_localizations.dart';
 
@@ -473,10 +474,10 @@ class _MerchantListScreenState extends ConsumerState<MerchantListScreen> {
     var favoritesOnly = state.favoritesOnly;
     var noPrice = state.noPrice;
     var includeOtherRegions = state.includeOtherRegions;
-    showModalBottomSheet<void>(
+    showAppBottomSheet(
       context: context,
-      // 控件较多（4 开关+chip+按钮）：允许占满屏高，内容超高时滚动
-      isScrollControlled: true,
+      // 控件较多（4 开关+chip+按钮）：统一入口下 isScrollControlled 恒开，
+      // 内容超高时滚动
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

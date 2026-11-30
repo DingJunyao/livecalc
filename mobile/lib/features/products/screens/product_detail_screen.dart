@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/layout/shell_app_bar.dart';
 import '../../../core/layout/shell_chrome.dart';
+import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
 import '../../../shared/widgets/detail_two_column.dart';
 import '../../../shared/providers/calc_context_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -530,9 +531,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     Product product,
     AppLocalizations l10n,
   ) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showAppBottomSheet<String>(
       context: context,
-      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

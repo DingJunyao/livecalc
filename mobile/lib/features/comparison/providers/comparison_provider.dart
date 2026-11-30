@@ -15,6 +15,9 @@ class ComparisonState {
   final bool loadingSummary;
   final String? summaryError;
 
+  /// 概览篮子趋势的天数口径（趋势图区间下拉联动；后端上限 365）。
+  final int summaryDays;
+
   final String entityType; // 'ingredient' | 'product'
   final List<EntityOption> entityOptions;
   final bool searching;
@@ -45,6 +48,7 @@ class ComparisonState {
     this.summary,
     this.loadingSummary = false,
     this.summaryError,
+    this.summaryDays = 30,
     this.entityType = 'ingredient',
     this.entityOptions = const [],
     this.searching = false,
@@ -72,6 +76,7 @@ class ComparisonState {
     bool? loadingSummary,
     String? summaryError,
     bool clearSummaryError = false,
+    int? summaryDays,
     String? entityType,
     List<EntityOption>? entityOptions,
     bool clearEntityOptions = false,
@@ -101,6 +106,7 @@ class ComparisonState {
       loadingSummary: loadingSummary ?? this.loadingSummary,
       summaryError:
           clearSummaryError ? null : (summaryError ?? this.summaryError),
+      summaryDays: summaryDays ?? this.summaryDays,
       entityType: entityType ?? this.entityType,
       entityOptions:
           clearEntityOptions ? const [] : (entityOptions ?? this.entityOptions),
@@ -177,13 +183,30 @@ class ComparisonNotifier extends StateNotifier<ComparisonState> {
     final seq = ++_summarySeq;
     state = state.copyWith(loadingSummary: true, clearSummaryError: true);
     try {
-      final summary = await _repository.getSummary(regionIds: ids);
+      final summary = await _repository.getSummary(
+          regionIds: ids, days: state.summaryDays);
       if (seq == _summarySeq)
         state = state.copyWith(summary: summary, loadingSummary: false);
     } catch (e) {
       if (seq == _summarySeq) {
         state = state.copyWith(loadingSummary: false, summaryError: '$e');
       }
+    }
+  }
+
+  /// 概览篮子趋势切换时间口径（趋势图区间下拉）。
+  /// 图表枚举的 year/all 对应 365/3650，后端取数窗口本就是 365 天，
+  /// 统一收敛到 365（后端 /summary 校验 le=365）。
+  Future<void> setSummaryDays(int days) async {
+    final clamped = days.clamp(7, 365);
+    if (clamped == state.summaryDays) return;
+    final previous = state.summaryDays;
+    state = state.copyWith(summaryDays: clamped);
+    await loadSummary();
+    // 服务端拒绝该口径（例如旧版后端 le=90 → 422）时回退，
+    // 让下拉回到仍然有效的区间，并把错误留给界面提示（不再「点了没反应」）。
+    if (state.summaryError != null && state.summaryDays == clamped) {
+      state = state.copyWith(summaryDays: previous);
     }
   }
 

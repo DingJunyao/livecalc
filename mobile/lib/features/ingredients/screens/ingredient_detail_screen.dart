@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../core/layout/shell_app_bar.dart';
+import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
 import '../../../shared/widgets/detail_two_column.dart';
 import '../../../core/layout/shell_chrome.dart';
 import '../../../shared/providers/calc_context_provider.dart';
@@ -489,9 +490,8 @@ class _IngredientDetailScreenState
     dynamic ingredient,
     AppLocalizations l10n,
   ) async {
-    final action = await showModalBottomSheet<String>(
+    final action = await showAppBottomSheet<String>(
       context: context,
-      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

@@ -13,6 +13,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/providers/calc_context_provider.dart'
     show displayCurrencyProvider;
 import '../../../shared/widgets/adaptive_tab_bar.dart';
+import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet, sheetListMaxHeight;
 import '../../../shared/widgets/app_back_button.dart';
 import '../../../shared/widgets/calc_context_menu_button.dart';
 import '../../recipes/repositories/recipe_repository.dart';
@@ -76,9 +77,8 @@ class _CompareScreenState extends ConsumerState<CompareScreen>
     final state = ref.read(comparisonProvider);
     final scopes = await ref.read(comparisonProvider.notifier).loadCalcScopes();
     if (!mounted) return;
-    final picked = await showModalBottomSheet<List<int>>(
+    final picked = await showAppBottomSheet<List<int>>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => _RegionPickerSheet(
         candidates: state.candidates,
         selected: state.selectedRegionIds,
@@ -235,7 +235,30 @@ class _OverviewTab extends ConsumerWidget {
               ],
             ),
           ),
-          if (state.loadingSummary)
+          // 首次加载（还没有旧数据）才整块显示 spinner。
+          // 切换时间口径/下拉刷新时保留现有内容：否则图表被卸载重建，
+          // 区间下拉会跳回默认值、列表滚动位也会重置（用户看到「页面被重置」）。
+          // 概览请求失败要显式提示：否则切换时间口径失败时界面毫无反应
+          if (state.summaryError != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.error_outline,
+                      size: 16, color: theme.colorScheme.error),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      state.summaryError!,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.error),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (state.loadingSummary && summary == null)
             const Padding(
               padding: EdgeInsets.all(32),
               child: Center(child: CircularProgressIndicator()),
@@ -376,6 +399,18 @@ class _OverviewTab extends ConsumerWidget {
                     compareSuffixBuilder: (n) => l10n.compareRegionsSuffix(n),
                     initialCompareMode: true,
                     recordDays: const {},
+                    // 地区一律跟随页面顶部已选地区：不显示图内的「综合/按地区」
+                    // 切换与地区多选（用户定调：不要另外加地区筛选）
+                    showSeriesSelector: false,
+                    // 重取期间保留旧图 + 顶部细进度条，不整块替换（避免图表
+                    // 卸载重建导致下拉回跳、滚动位重置）
+                    loading: state.loadingSummary,
+                    initialRangeDays: state.summaryDays,
+                    // 区间下拉 → 重取概览（/summary 的 days 口径）。
+                    // year/all 收敛到 365：后端取数窗口本就是一年。
+                    onRangeChange: (days) => ref
+                        .read(comparisonProvider.notifier)
+                        .setSummaryDays(days),
                   ),
                 ),
               ),
@@ -620,7 +655,7 @@ class _RegionPickerSheetState extends State<_RegionPickerSheet> {
           ),
           ConstrainedBox(
             constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                maxHeight: sheetListMaxHeight(context)),
             child: ListView.builder(
               itemCount: filtered.length,
               itemBuilder: (ctx, i) {
@@ -775,9 +810,8 @@ class _PricesTabState extends ConsumerState<_PricesTab> {
     await notifier.searchEntities(entityType: entityType);
     if (!mounted) return;
     final options = ref.read(comparisonProvider).entityOptions;
-    final picked = await showModalBottomSheet<List<int>>(
+    final picked = await showAppBottomSheet<List<int>>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => _EntityPickerSheet(
         entityType: entityType,
         selected: state.selectedEntityIds,
@@ -874,7 +908,7 @@ class _EntityPickerSheetState extends ConsumerState<_EntityPickerSheet> {
           else
             ConstrainedBox(
               constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                  maxHeight: sheetListMaxHeight(context)),
               child: ListView.builder(
                 itemCount: state.entityOptions.length,
                 itemBuilder: (ctx, i) {
@@ -1093,9 +1127,8 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
 
   Future<void> _openRecipePicker() async {
     final state = ref.read(comparisonProvider);
-    final picked = await showModalBottomSheet<List<int>>(
+    final picked = await showAppBottomSheet<List<int>>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => _SimpleSearchPickerSheet(
         title: AppLocalizations.of(ctx).compareSelectRecipes,
         options: state.recipeOptions,
@@ -1126,9 +1159,8 @@ class _RecipesTabState extends ConsumerState<_RecipesTab> {
       await ref.read(comparisonProvider.notifier).loadPlanOptions();
     }
     if (!mounted) return;
-    final picked = await showModalBottomSheet<List<int>>(
+    final picked = await showAppBottomSheet<List<int>>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) {
         final fresh = ref.read(comparisonProvider).planOptions;
         return _SimpleSearchPickerSheet(
@@ -1248,7 +1280,7 @@ class _SimpleSearchPickerSheetState extends State<_SimpleSearchPickerSheet> {
           else
             ConstrainedBox(
               constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                  maxHeight: sheetListMaxHeight(context)),
               child: ListView.builder(
                 itemCount: filtered.length,
                 itemBuilder: (ctx, i) {
@@ -1357,9 +1389,8 @@ class _HeatmapTabState extends ConsumerState<_HeatmapTab> {
   Future<void> _openEntityPicker() async {
     final initial = await _searchEntities('');
     if (!mounted) return;
-    final picked = await showModalBottomSheet<EntityOption>(
+    final picked = await showAppBottomSheet<EntityOption>(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) => _EntityOptionPickerSheet(
         initialOptions: initial,
         onSearch: (kw) => _searchEntities(kw),
@@ -1563,7 +1594,7 @@ class _EntityOptionPickerSheetState extends State<_EntityOptionPickerSheet> {
           else
             ConstrainedBox(
               constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.5),
+                  maxHeight: sheetListMaxHeight(context)),
               child: ListView.builder(
                 itemCount: filtered.length,
                 itemBuilder: (ctx, i) {

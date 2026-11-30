@@ -4,6 +4,7 @@ import '../../core/api/api_client.dart';
 import '../../features/auth/providers/auth_provider.dart';
 import '../../l10n/app_localizations.dart';
 import '../providers/calc_context_provider.dart';
+import 'app_bottom_sheet.dart' show showAppBottomSheet;
 import 'region_select_field.dart';
 
 /// 导航栏右侧「地区 / 计算范围 / 币种」快捷切换按钮（移动端单个按钮，点击弹窗修改）。
@@ -24,10 +25,8 @@ class CalcContextMenuButton extends ConsumerWidget {
     final ctx = ref.read(calcContextProvider);
     final user = ref.read(authProvider).user;
     final media = MediaQuery.of(context);
-    await showModalBottomSheet<void>(
+    await showAppBottomSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       constraints: BoxConstraints(
         maxHeight: media.size.height * 0.86,
       ),

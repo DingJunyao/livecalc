@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../../../core/layout/shell_app_bar.dart';
 import '../../../shared/providers/calc_context_provider.dart';
+import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
 import '../../../shared/widgets/calc_context_menu_button.dart';
 import 'package:flutter/material.dart';
 
@@ -434,9 +435,8 @@ class _RecipeListScreenState extends ConsumerState<RecipeListScreen> {
   // ---- 筛选 ----
   void _showFilterSheet(ThemeData theme) {
     final state = ref.read(recipeListProvider);
-    showModalBottomSheet<void>(
+    showAppBottomSheet(
       context: context,
-      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

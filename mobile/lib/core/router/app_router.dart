@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
 import '../layout/device_form.dart';
 import '../layout/shell_chrome.dart';
 import '../layout/orientation_policy.dart';
@@ -1438,7 +1439,7 @@ class _ScaffoldWithNavBarState extends ConsumerState<ScaffoldWithNavBar>
     final location = GoRouterState.of(context).matchedLocation;
     final selectedIdx = _tabIndexFor(_moreMenuTabs, location);
     final l10n = AppLocalizations.of(context);
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),

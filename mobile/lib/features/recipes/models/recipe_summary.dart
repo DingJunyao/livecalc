@@ -1,4 +1,4 @@
-import '../../../core/api/api_client.dart';
+import '../../../shared/utils/image_url.dart';
 
 /// 兼容后端 Decimal 序列化为字符串（如 "12.50"）的情况；缺失时返回 null。
 double? _toDoubleOrNull(dynamic v) {
@@ -16,9 +16,8 @@ String? _firstImageUrl(Map<String, dynamic> json) {
   if (urls == null || urls.isEmpty) return null;
   final raw = urls.first?.toString();
   if (raw == null || raw.isEmpty) return null;
-  if (raw.startsWith('http')) return raw;
-  final base = ApiClient.instance.baseUrl;
-  return base.isEmpty ? raw : '$base$raw';
+  final url = resolveImageUrl(raw);
+  return url.isEmpty ? null : url;
 }
 
 class RecipeSummary {

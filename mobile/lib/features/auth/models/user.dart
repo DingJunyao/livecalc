@@ -1,4 +1,4 @@
-import '../../../core/api/api_client.dart';
+import '../../../shared/utils/image_url.dart';
 
 /// 单位偏好中的一个单位（后端 UnitPreference：id/name/abbreviation）。
 class UnitPreference {
@@ -133,10 +133,12 @@ class User {
     return (n != null && n.isNotEmpty) ? n : username;
   }
 
-  /// 头像 URL：avatar 是 storage key，经 /api/v1/images/ 公开重定向加载。
+  /// 头像 URL：avatar 可能是 storage key、旧格式 `/static/images/...` 或绝对 URL，
+  /// 统一经 [resolveImageUrl] 解析（与 web 端同一套规则）。
   String? get avatarUrl {
     final a = avatar;
     if (a == null || a.isEmpty) return null;
-    return '${ApiClient.instance.baseUrl}/api/v1/images/$a';
+    final url = resolveImageUrl(a);
+    return url.isEmpty ? null : url;
   }
 }
