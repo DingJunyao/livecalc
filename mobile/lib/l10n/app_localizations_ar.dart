@@ -3488,7 +3488,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get compareHeatmapOverallNote =>
-      'يُلوَّن كل تاجر حسب مؤشر سلة أسعاره (الوسيط = 100)';
+      'يُلوَّن كل تاجر حسب مؤشر سلة أسعاره (وسيط كل التجار = 100؛ أساس مختلف عن مؤشر النظرة العامة، لا يُقارن مباشرة)';
 
   @override
   String get compareHeatmapEmpty =>

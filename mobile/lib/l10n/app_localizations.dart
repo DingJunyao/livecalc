@@ -6531,7 +6531,7 @@ abstract class AppLocalizations {
   /// No description provided for @compareHeatmapOverallNote.
   ///
   /// In zh, this message translates to:
-  /// **'按共同商品篮子显示每个商家的物价指数（中位数=100）'**
+  /// **'按共同商品篮子显示每个商家的物价指数（全图商家中位数=100；与概览物价指数口径不同，不可直接对比）'**
   String get compareHeatmapOverallNote;
 
   /// No description provided for @compareHeatmapEmpty.

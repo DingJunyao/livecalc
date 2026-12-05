@@ -407,6 +407,66 @@ void main() {
     expect(priceRepo.aliasCount, 1); // existing 加别名
   });
 
+  testWidgets('matched 行可重新匹配：取消保留原商品，改绑后按新商品导入', (tester) async {
+    final priceRepo = _FakePriceRepository();
+    final productRepo = _FakeProductRepository({
+      // 初始解析自动精确匹配到 id=1
+      '芹菜': [
+        {'id': 1, 'name': '芹菜', 'match_type': 'name'}
+      ],
+      // 展开后搜 '青茄' → 改绑 id=9
+      '青茄': [
+        {'id': 9, 'name': '青茄子', 'match_type': 'name'}
+      ],
+    });
+    await pumpScreen(
+      tester,
+      screen: PasteImportScreen(
+        merchantId: 7,
+        historyProductNames: const [],
+        priceRepository: priceRepo,
+        productRepository: productRepo,
+      ),
+    );
+
+    await tester.enterText(
+      find.byKey(const Key('paste-raw-text-field')),
+      '芹菜 1.88',
+    );
+    await tester.tap(find.text('解析并匹配'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('已匹配 1'), findsOneWidget);
+
+    // 自动匹配后的行同样可点击展开（此前只有 unmatched 可展开）
+    await tester.tap(find.text('芹菜'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('paste-existing-search')), findsOneWidget);
+
+    // 取消 → 保留原匹配，仍可导入
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('paste-import-button')), findsOneWidget);
+
+    // 再次展开改绑 id=9
+    await tester.tap(find.text('芹菜'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('paste-existing-search')),
+      '青茄',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('paste-suggestion-9')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('paste-import-button')));
+    await tester.pumpAndSettle();
+
+    expect(priceRepo.createCount, 1);
+    expect(priceRepo.createCalls.single['product_id'], 9);
+    // 别名按改绑后的商品加
+    expect(priceRepo.aliasCalls.single, (productId: 9, name: '芹菜'));
+  });
+
   // ---- 代码质量审查补强 ----
 
   testWidgets('C1: 搜索框 controller 持久化（rebuild 不 new 新实例）', (tester) async {

@@ -3508,7 +3508,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compareHeatmapOverallNote =>
-      'Each merchant colored by its basket price index (median = 100)';
+      'Each merchant colored by its basket price index (map-wide merchant median = 100; different base from the overview index, not directly comparable)';
 
   @override
   String get compareHeatmapEmpty =>

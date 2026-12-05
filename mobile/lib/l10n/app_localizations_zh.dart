@@ -3410,7 +3410,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get compareHeatmapPickEntity => '选择原料或商品';
 
   @override
-  String get compareHeatmapOverallNote => '按共同商品篮子显示每个商家的物价指数（中位数=100）';
+  String get compareHeatmapOverallNote =>
+      '按共同商品篮子显示每个商家的物价指数（全图商家中位数=100；与概览物价指数口径不同，不可直接对比）';
 
   @override
   String get compareHeatmapEmpty => '所选地区暂无有坐标的商家价格数据';

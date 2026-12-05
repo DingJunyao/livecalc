@@ -724,10 +724,9 @@ class _PasteImportScreenState extends State<PasteImportScreen> {
                       _invalidRowText(row, l10n),
                       style: theme.textTheme.bodyMedium,
                     )
+                  // matched 也可点击重新匹配（对齐 web：填错了可随时改）
                   : InkWell(
-                      onTap: row.status == _RowStatus.unmatched
-                          ? () => _openEditor(row)
-                          : null,
+                      onTap: () => _openEditor(row),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Row(
@@ -738,14 +737,12 @@ class _PasteImportScreenState extends State<PasteImportScreen> {
                                 style: theme.textTheme.bodyMedium,
                               ),
                             ),
-                            if (row.status == _RowStatus.unmatched) ...[
-                              const SizedBox(width: 4),
-                              Icon(
-                                Icons.expand_more,
-                                size: 16,
-                                color: theme.colorScheme.outline,
-                              ),
-                            ],
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.expand_more,
+                              size: 16,
+                              color: theme.colorScheme.outline,
+                            ),
                           ],
                         ),
                       ),
