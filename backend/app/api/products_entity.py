@@ -16,6 +16,7 @@ from app.utils.date_range_utils import utc_datetime_to_local_date, local_date_ra
 from app.models.user import User
 from app.models.product_entity import Product
 from app.models.product_barcode import ProductBarcode
+from app.models.product_spec_group import ProductSpecGroup
 from app.models.product import ProductRecord
 from app.services.price_aggregator import record_standard_grams
 from app.models.nutrition import Ingredient
@@ -35,9 +36,22 @@ from app.services.proposals.pending import (
 )
 from app.services.calc_scope import resolve_region_param
 from app.services.barcode_lookup import resolve_barcode
+from app.services import product_barcode_service as barcode_svc
 from app.core.exceptions import LocalizedHTTPException
 
 router = APIRouter(tags=["products_entity"])
+
+
+def _product_response(db: Session, product: Product, **extra) -> ProductResponse:
+    """构造商品响应：条码从 product_barcodes 读取，避免 ORM 的 barcodes 动态关系。"""
+    data = {c.name: getattr(product, c.name) for c in product.__table__.columns}
+    data["ingredient_name"] = product.ingredient.name if product.ingredient else None
+    data["barcodes"] = barcode_svc.barcode_strings_for_product(db, product)
+    data["spec_group_id"] = getattr(product, "spec_group_id", None)
+    group = getattr(product, "spec_group", None)
+    data["spec_group_name"] = group.name if group is not None else None
+    data.update(extra)
+    return ProductResponse(**data)
 
 
 def _recent_price_cutoff(tz: str):
@@ -102,28 +116,74 @@ def create_product(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """创建商品"""
+    """创建商品（支持一次提交多个条码）。"""
     # 空字符串归一化为 NULL：客户端（移动端）会把留空的条码/品牌以 "" 提交，
     # barcode 有唯一约束，库里一旦存过一条 ''，任何其他商品保存都会撞唯一键 500。
     if product.barcode is not None:
         product.barcode = product.barcode.strip() or None
-    if product.brand is not None:
-        product.brand = product.brand.strip() or None
 
-    # 检查条码唯一性
+    # 合并兼容字段 barcode + 新字段 barcodes，去重并校验全局唯一
+    codes = []
     if product.barcode:
-        existing = db.query(Product).filter(Product.barcode == product.barcode).first()
+        codes.append(product.barcode)
+    for code in product.barcodes or []:
+        code = (code or "").strip()
+        if code and code not in codes:
+            codes.append(code)
+    if codes:
+        existing = db.query(ProductBarcode).filter(
+            ProductBarcode.barcode.in_(codes),
+            ProductBarcode.is_active == True,  # noqa: E712
+        ).first()
         if existing:
             raise LocalizedHTTPException(status_code=400, message='条码已存在')
 
-    # 将 Pydantic 对象转换为字典并序列化 tags
+    # 将 Pydantic 对象转换为字典并序列化 tags；条码/规格组字段不是 products 表列
     product_data = product.model_dump()
+    product_data.pop("barcodes", None)
+    product_data.pop("spec_group_id", None)
+    product_data.pop("spec_group_name", None)
+    product_data["barcode"] = None  # 遗留列不再作为事实来源
     if 'tags' in product_data:
         product_data['tags'] = serialize_tags(product_data['tags'])
 
     db_product = Product(**product_data)
     db_product.created_by = current_user.id
     db.add(db_product)
+    db.flush()
+
+    # 规格组：可直接指定，或在新建商品时顺手创建
+    if product.spec_group_name:
+        from app.services import product_spec_group_service as group_svc
+        name = product.spec_group_name.strip()
+        if name:
+            exists = db.query(ProductSpecGroup).filter(
+                ProductSpecGroup.ingredient_id == db_product.ingredient_id,
+                ProductSpecGroup.name == name,
+                ProductSpecGroup.is_active == True,  # noqa: E712
+            ).first()
+            if exists:
+                raise LocalizedHTTPException(status_code=400, message="同原料下已存在同名规格组")
+            group = ProductSpecGroup(
+                name=name,
+                ingredient_id=db_product.ingredient_id,
+                created_by=current_user.id,
+                updated_by=current_user.id,
+            )
+            db.add(group)
+            db.flush()
+            db_product.spec_group_id = group.id
+    elif product.spec_group_id:
+        from app.services import product_spec_group_service as group_svc
+        group_svc.attach_product(db, db_product, product.spec_group_id, current_user.id)
+
+    for idx, code in enumerate(codes):
+        barcode_svc.add_barcode(
+            db, db_product, code,
+            is_primary=(idx == 0),
+            user_id=current_user.id,
+        )
+    barcode_svc.ensure_primary(db, db_product, current_user.id)
     db.commit()
     db.refresh(db_product)
 
@@ -133,10 +193,7 @@ def create_product(
     else:
         db_product.tags = []
 
-    # 填充原料名称
-    db_product.ingredient_name = db_product.ingredient.name if db_product.ingredient else None
-
-    return db_product
+    return _product_response(db, db_product)
 
 
 @router.get("/products/entity", response_model=PaginatedResponse)
@@ -239,10 +296,6 @@ def list_products(
             if cat_ids:
                 query = query.filter(Product.ingredient.has(Ingredient.category_id.in_(cat_ids)))
 
-        if brands:
-            brand_list = [b.strip() for b in brands.split(',') if b.strip()]
-            if brand_list:
-                query = query.filter(Product.brand.in_(brand_list))
 
         # 应用特殊条件过滤
         query = _apply_product_special_conditions(
@@ -294,10 +347,6 @@ def list_products(
             if cat_ids:
                 query = query.filter(Product.ingredient.has(Ingredient.category_id.in_(cat_ids)))
 
-        if brands:
-            brand_list = [b.strip() for b in brands.split(',') if b.strip()]
-            if brand_list:
-                query = query.filter(Product.brand.in_(brand_list))
 
         # 应用特殊条件过滤
         query = _apply_product_special_conditions(
@@ -319,6 +368,7 @@ def list_products(
     display_overrides = build_product_display_overrides(
         db, products, current_user
     )
+    barcode_map = barcode_svc.barcode_map_for_products(db, products)
 
     # 反序列化 tags 并填充 ingredient_name，然后构造响应对象
     items = []
@@ -330,13 +380,17 @@ def list_products(
         # 填充原料名称
         product.ingredient_name = product.ingredient.name if product.ingredient else None
         display = display_overrides.get(product.id, {})
+        codes = barcode_map.get(product.id, [])
+        group = getattr(product, "spec_group", None)
 
         # 将 Product 对象转换为 dict 以便正确序列化
         items.append({
             "id": product.id,
             "name": display.get("name", product.name),
-            "brand": product.brand,
-            "barcode": product.barcode,
+            "barcode": codes[0] if codes else None,
+            "barcodes": codes,
+            "spec_group_id": getattr(product, "spec_group_id", None),
+            "spec_group_name": group.name if group is not None else None,
             "image_url": product.image_url,
             "ingredient_id": display.get(
                 "ingredient_id", product.ingredient_id
@@ -489,13 +543,52 @@ def get_product(
     display = build_product_display_overrides(db, [product], current_user).get(
         product.id, {}
     )
-    response = ProductWithDetails(
-        **product.__dict__,
+    data = {c.name: getattr(product, c.name) for c in product.__table__.columns}
+    barcode_rows = barcode_svc.barcodes_for_product(db, product)
+    group = getattr(product, "spec_group", None)
+    spec_group_members = []
+    if group is not None:
+        members = (
+            db.query(Product)
+            .filter(
+                Product.spec_group_id == group.id,
+                Product.is_active == True,  # noqa: E712
+            )
+            .order_by(Product.created_at.asc(), Product.id.asc())
+            .all()
+        )
+        spec_group_members = [
+            {
+                "id": member.id,
+                "name": member.name,
+                "barcodes": barcode_svc.barcode_strings_for_product(db, member),
+            }
+            for member in members
+        ]
+    data.update(
         ingredient_name=display.get("ingredient_name", ingredient_name),
+        barcodes=[row.barcode for row in barcode_rows],
+        barcode_details=[
+            {
+                "id": row.id or 0,
+                "product_id": row.product_id,
+                "barcode": row.barcode,
+                "barcode_type": row.barcode_type or "internal",
+                "is_primary": bool(row.is_primary),
+                "is_active": True,
+                "created_at": row.created_at or product.created_at,
+                "updated_at": row.updated_at,
+            }
+            for row in barcode_rows
+        ],
+        spec_group_id=getattr(product, "spec_group_id", None),
+        spec_group_name=group.name if group is not None else None,
+        spec_group_members=spec_group_members,
         latest_price=latest_price,
         latest_price_unit=latest_price_unit,
-        latest_price_date=latest_price_date
+        latest_price_date=latest_price_date,
     )
+    response = ProductWithDetails(**data)
     response.name = display.get("name", product.name)
     response.ingredient_id = display.get(
         "ingredient_id", product.ingredient_id
@@ -529,17 +622,29 @@ def update_product(
     update_data = product_update.model_dump(exclude_unset=True)
 
     # 空字符串归一化为 NULL（原因同 create_product：barcode 唯一约束撞 '' 行）
-    for _field in ("barcode", "brand"):
+    for _field in ("barcode",):
         if update_data.get(_field) is not None:
             update_data[_field] = update_data[_field].strip() or None
 
-    # 检查条码唯一性（端点提交时）
-    if 'barcode' in update_data and update_data['barcode']:
-        existing = db.query(Product).filter(
-            Product.barcode == update_data['barcode'],
-            Product.id != product_id
+    if update_data.get("spec_group_id") is not None:
+        from app.services import product_spec_group_service as group_svc
+        group_svc.validate_group_for_product(db, db_product, update_data["spec_group_id"])
+
+    # 检查条码唯一性（端点提交时）：新表 + 遗留列
+    if update_data.get('barcode'):
+        code = update_data['barcode']
+        existing = db.query(ProductBarcode).filter(
+            ProductBarcode.barcode == code,
+            ProductBarcode.is_active == True,  # noqa: E712
+            ProductBarcode.product_id != product_id,
         ).first()
         if existing:
+            raise LocalizedHTTPException(status_code=400, message='条码已存在')
+        legacy = db.query(Product).filter(
+            Product.barcode == code,
+            Product.id != product_id,
+        ).first()
+        if legacy:
             raise LocalizedHTTPException(status_code=400, message='条码已存在')
 
     # 序列化 tags
@@ -579,8 +684,7 @@ def update_product(
         db_product.tags = deserialize_tags(db_product.tags)
     else:
         db_product.tags = []
-    db_product.ingredient_name = db_product.ingredient.name if db_product.ingredient else None
-    return db_product
+    return _product_response(db, db_product)
 
 
 @router.delete("/products/entity/{product_id}")
@@ -651,43 +755,30 @@ def add_product_barcode(
     product_id: int,
     barcode: ProductBarcodeCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_admin_user)
+    current_user: User = Depends(get_current_user)
 ):
-    """为商品添加条码"""
-    # 验证商品是否存在
-    product = db.query(Product).filter(Product.id == product_id).first()
+    """为商品添加条码。
+
+    新增条码与新增商品同权限：登录用户直接生效。
+    非管理员不能把已有的主条码顶掉；只有商品本来没有条码时才自动设为主条码。
+    """
+    product = db.query(Product).filter(
+        Product.id == product_id, Product.is_active == True  # noqa: E712
+    ).first()
     if not product:
         raise LocalizedHTTPException(status_code=404, message='商品不存在')
 
-    # 检查条码是否已存在（全局唯一）
-    existing_barcode = db.query(ProductBarcode).filter(
-        ProductBarcode.barcode == barcode.barcode
-    ).first()
-    if existing_barcode:
-        raise LocalizedHTTPException(status_code=400, message='条码已存在')
-
-    # 如果设置为主条码，需要先将该商品的其他主条码取消
-    if barcode.is_primary:
-        db.query(ProductBarcode).filter(
-            ProductBarcode.product_id == product_id,
-            ProductBarcode.is_primary == True
-        ).update({"is_primary": False})
-
-    # 创建新条码
-    new_barcode = ProductBarcode(
-        product_id=product_id,
-        barcode=barcode.barcode,
+    row = barcode_svc.add_barcode(
+        db,
+        product,
+        barcode.barcode,
         barcode_type=barcode.barcode_type,
-        is_primary=barcode.is_primary,
-        created_by=current_user.id,
-        updated_by=current_user.id
+        is_primary=bool(barcode.is_primary and current_user.is_admin),
+        user_id=current_user.id,
     )
-
-    db.add(new_barcode)
     db.commit()
-    db.refresh(new_barcode)
-
-    return new_barcode
+    db.refresh(row)
+    return row
 
 
 @router.get("/products/entity/{product_id}/barcodes", response_model=List[ProductBarcodeResponse])
@@ -710,52 +801,111 @@ def get_product_barcodes(
     return barcodes
 
 
-@router.put("/products/entity/barcodes/{barcode_id}", response_model=ProductBarcodeResponse)
+@router.put("/products/entity/barcodes/{barcode_id}")
 def update_product_barcode(
     barcode_id: int,
     barcode_update: ProductBarcodeUpdate,
+    request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_admin_user)
+    current_user: User = Depends(get_current_user)
 ):
-    """更新条码信息"""
-    barcode = db.query(ProductBarcode).filter(ProductBarcode.id == barcode_id).first()
+    """更新条码：管理员直写，普通用户提交提议待审。"""
+    barcode = db.query(ProductBarcode).filter(
+        ProductBarcode.id == barcode_id,
+        ProductBarcode.is_active == True,  # noqa: E712
+    ).first()
     if not barcode:
         raise LocalizedHTTPException(status_code=404, message='条码不存在')
 
-    # 如果设置为主条码，需要先将该商品的其他主条码取消
-    if barcode_update.is_primary is True:
-        db.query(ProductBarcode).filter(
-            ProductBarcode.product_id == barcode.product_id,
-            ProductBarcode.id != barcode_id,
-            ProductBarcode.is_primary == True
-        ).update({"is_primary": False})
-
-    # 更新字段
     update_data = barcode_update.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(barcode, field, value)
+    if "barcode" in update_data and update_data["barcode"] is not None:
+        update_data["barcode"] = update_data["barcode"].strip()
+        if not update_data["barcode"]:
+            raise LocalizedHTTPException(status_code=400, message='条码不能为空')
 
+    if not current_user.is_admin:
+        p = proposal_service.submit(
+            db, entity_type="product_barcode", entity_id=barcode_id,
+            action="update", payload=update_data, proposer=current_user,
+        )
+        db.commit()
+        if p.status == "applied":
+            db.refresh(barcode)
+            return barcode
+        return {
+            "message": api_message(request, "条码修改已提交，待管理员审核"),
+            "proposal_id": p.id,
+            "status": p.status,
+        }
+
+    # 管理员直写
+    new_code = update_data.get("barcode")
+    if new_code and new_code != barcode.barcode:
+        dup = db.query(ProductBarcode).filter(
+            ProductBarcode.barcode == new_code,
+            ProductBarcode.is_active == True,  # noqa: E712
+            ProductBarcode.id != barcode_id,
+        ).first()
+        if dup:
+            raise LocalizedHTTPException(status_code=400, message='条码已存在')
+        legacy = db.query(Product).filter(
+            Product.barcode == new_code,
+            Product.id != barcode.product_id,
+        ).first()
+        if legacy:
+            raise LocalizedHTTPException(status_code=400, message='条码已存在')
+    if new_code and new_code != barcode.barcode:
+        barcode.barcode = new_code
+        db.flush()
+    if "barcode_type" in update_data and update_data["barcode_type"] is not None:
+        barcode.barcode_type = update_data["barcode_type"]
+    if update_data.get("is_active") is False:
+        barcode_svc.soft_delete_barcode(db, barcode, current_user.id)
+        db.commit()
+        return {"message": api_message(request, "条码已停用"), "id": barcode_id}
+    if update_data.get("is_primary") is True:
+        barcode_svc.set_primary(db, barcode.product, barcode.barcode, current_user.id)
+    elif update_data.get("is_primary") is False:
+        barcode.is_primary = False
     barcode.updated_by = current_user.id
+    barcode_svc.ensure_primary(db, barcode.product, current_user.id)
     db.commit()
     db.refresh(barcode)
-
     return barcode
 
 
 @router.delete("/products/entity/barcodes/{barcode_id}")
 def delete_product_barcode(
     barcode_id: int,
+    request: Request,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_admin_user)
+    current_user: User = Depends(get_current_user)
 ):
-    """删除条码（软删除）"""
-    barcode = db.query(ProductBarcode).filter(ProductBarcode.id == barcode_id).first()
+    """删除条码（软删除）：管理员直写，普通用户提交提议。"""
+    barcode = db.query(ProductBarcode).filter(
+        ProductBarcode.id == barcode_id,
+        ProductBarcode.is_active == True,  # noqa: E712
+    ).first()
     if not barcode:
         raise LocalizedHTTPException(status_code=404, message='条码不存在')
 
-    barcode.is_active = False
-    barcode.updated_by = current_user.id
+    if not current_user.is_admin:
+        p = proposal_service.submit(
+            db, entity_type="product_barcode", entity_id=barcode_id,
+            action="delete", payload={"updated_by": current_user.id}, proposer=current_user,
+        )
+        db.commit()
+        if p.status == "applied":
+            return {"message": api_message(request, "条码已删除")}
+        return {
+            "message": api_message(request, "条码删除已提交，待管理员审核"),
+            "proposal_id": p.id,
+            "status": p.status,
+        }
+
+    barcode_svc.soft_delete_barcode(db, barcode, current_user.id)
     db.commit()
+    return {"message": api_message(request, "条码已删除")}
 
 
 @router.get("/products/entity/{product_id}/latest-price")
@@ -995,6 +1145,29 @@ def get_product_latest_price_by_merchant(
         raise LocalizedHTTPException(status_code=500, message='获取商品商家价格失败: {error}', error=str(e))
 
 
+@router.get("/products/similar")
+def similar_products(
+    name: Optional[str] = Query(None, description="待录入商品名称"),
+    ingredient_id: Optional[int] = Query(None, description="关联原料"),
+    barcode: Optional[str] = Query(None, description="扫码条码"),
+    exclude_product_id: Optional[int] = Query(None, description="排除的商品 id（编辑态）"),
+    limit: int = Query(8, ge=1, le=20),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """录入商品时提示相似商品：可能重复 / 同规格 / 可追加条码。"""
+    from app.services.product_similarity import find_similar
+
+    return find_similar(
+        db,
+        name=name,
+        ingredient_id=ingredient_id,
+        barcode=barcode,
+        exclude_product_id=exclude_product_id,
+        limit=limit,
+    )
+
+
 @router.get("/products/autocomplete")
 @router.get("/products/autocomplete/")
 def product_autocomplete(
@@ -1121,13 +1294,15 @@ async def get_product_nutrition(
 
         ingredient = product.ingredient
 
-        # 获取商品自定义营养数据
-        product_nutrition = product.custom_nutrition_data or {}
+        # 商品独立营养 > 规格组共享营养 > 原料回退
+        from app.services import product_nutrition_resolver as nutrition_resolver
+        scope = nutrition_resolver.resolve_product_nutrition_scope(db, product)
+        product_nutrition = scope["custom_nutrition_data"] or {}
 
         # 从原料获取营养数据
         ingredient_nutrition = _get_ingredient_nutrition_with_fallback(db, ingredient)
 
-        # 合并营养数据（商品数据优先）
+        # 合并营养数据（商品/组数据优先）
         merged_nutrition = _merge_nutrition_data(product_nutrition, ingredient_nutrition)
 
         return {
@@ -1135,9 +1310,13 @@ async def get_product_nutrition(
             "product_name": product.name,
             "ingredient_id": ingredient.id,
             "ingredient_name": ingredient.name,
-            "custom_nutrition_data": product.custom_nutrition_data,
+            "custom_nutrition_data": scope["custom_nutrition_data"],
+            "product_custom_nutrition_data": product.custom_nutrition_data,
+            "has_product_override": scope["has_product_override"],
+            "spec_group_id": scope["spec_group_id"],
+            "spec_group_name": scope["spec_group_name"],
             "nutrition": merged_nutrition,
-            "source": "product" if product.custom_nutrition_data else "ingredient"
+            "source": scope["source"],
         }
     except HTTPException:
         raise

@@ -17,6 +17,7 @@ from app.models.product_ingredient_link import ProductIngredientLink
 from app.models.user_product_weight_override import UserProductWeightOverride
 from app.models.product_entity import Product
 from app.models.product_barcode import ProductBarcode
+from app.models.product_spec_group import ProductSpecGroup
 from app.models.user_ingredient_preference import UserIngredientPreference
 from app.models.user_favorite import UserFavorite
 from app.models.meal_plan import MealPlan, MealPlanItem
@@ -64,6 +65,7 @@ __all__ = [
     "UserProductWeightOverride",
     "Product",
     "ProductBarcode",
+    "ProductSpecGroup",
     "UserIngredientPreference",
     "UserFavorite",
     "MealPlan",

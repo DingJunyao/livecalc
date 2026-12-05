@@ -2,7 +2,7 @@
   <v-dialog :model-value="modelValue" max-width="600" @update:model-value="onToggle">
     <v-card>
       <v-card-title class="d-flex align-center pa-4">
-        <span class="text-h6">{{ t('products.draftNutritionDialogTitle', { target }) }}</span>
+        <span class="text-h6">{{ title || t('products.draftNutritionDialogTitle', { target }) }}</span>
         <span class="text-caption text-medium-emphasis ms-2">{{ basisLabel }}</span>
         <v-spacer />
         <v-btn
@@ -15,7 +15,7 @@
       </v-card-title>
       <v-card-text>
         <div class="text-caption text-medium-emphasis mb-3">
-          {{ t('products.draftSavedTogether', { target }) }}
+          {{ hint || t('products.draftSavedTogether', { target }) }}
         </div>
         <div class="mb-3">
           <NutritionBasisField
@@ -79,7 +79,8 @@
       </v-card-text>
       <v-card-actions class="pa-4 pt-0">
         <v-spacer />
-        <v-btn color="primary" variant="text" @click="close">{{ t('common.close') }}</v-btn>
+        <v-btn variant="text" @click="close">{{ showSave ? t('common.cancel') : t('common.close') }}</v-btn>
+        <v-btn v-if="showSave" color="primary" variant="flat" @click="emit('save')">{{ t('common.save') }}</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>
@@ -112,6 +113,11 @@ const props = defineProps<{
   unit: string
   /** 商品草稿：已选中的关联原料 id（其可折算的自定义单位可作基准单位） */
   ingredientId?: number | null
+  /** 可选：覆盖标题/提示（规格组共享营养等复用场景） */
+  title?: string
+  hint?: string
+  /** 可选：显示「保存」按钮并 emit save（由父组件负责落库） */
+  showSave?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -119,6 +125,7 @@ const emit = defineEmits<{
   (e: 'update:nutrients', value: EntityDraftNutrient[]): void
   (e: 'update:amount', value: number): void
   (e: 'update:unit', value: string): void
+  (e: 'save'): void
 }>()
 
 const { t } = useI18n()

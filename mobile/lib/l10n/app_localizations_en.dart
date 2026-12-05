@@ -3655,4 +3655,85 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutServerVersionMissing =>
       'Not reported (the server is outdated, please upgrade it)';
+
+  @override
+  String get productSpecGroup => 'Spec group';
+
+  @override
+  String get productSpecGroupNone => 'No spec group';
+
+  @override
+  String get productSpecGroupNew => 'New spec group';
+
+  @override
+  String get productSpecGroupHint =>
+      'Different specs can share the nutrition table';
+
+  @override
+  String get productSimilarTitle => 'Similar products';
+
+  @override
+  String get productSimilarJoinGroup => 'Join group';
+
+  @override
+  String get productSimilarOpen => 'Open';
+
+  @override
+  String get productSimilarAppendBarcode => 'Append barcode';
+
+  @override
+  String get productSimilarMerge => 'Merge';
+
+  @override
+  String get productSimilarBarcodeAppended => 'Barcode appended';
+
+  @override
+  String get productSpecGroupManage => 'Product spec groups';
+
+  @override
+  String get productSpecGroupCreate => 'New spec group';
+
+  @override
+  String get productSpecGroupName => 'Spec group name';
+
+  @override
+  String get productSpecGroupIngredient => 'Linked ingredient';
+
+  @override
+  String get productSpecGroupEmpty => 'No spec groups yet';
+
+  @override
+  String productSpecGroupMemberCount(int count) {
+    return '$count specs';
+  }
+
+  @override
+  String get productSpecGroupEditNutrition => 'Edit shared nutrition';
+
+  @override
+  String get productSpecGroupDelete => 'Delete spec group';
+
+  @override
+  String productSpecGroupDeleteConfirm(String name) {
+    return 'Delete spec group \"$name\"?';
+  }
+
+  @override
+  String get productSpecGroupCreated => 'Spec group created';
+
+  @override
+  String get productSpecGroupDeleted => 'Spec group deleted';
+
+  @override
+  String get productSpecGroupNoComparablePrice => 'Cannot normalize to kg/L';
+
+  @override
+  String get productSpecGroupPickProduct =>
+      'Pick a product (name/nutrition inherited)';
+
+  @override
+  String get productSpecGroupEdit => 'Edit spec group';
+
+  @override
+  String get productSpecGroupUpdated => 'Spec group updated';
 }

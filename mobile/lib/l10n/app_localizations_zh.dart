@@ -3548,4 +3548,83 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutServerVersionMissing => '未上报（服务端版本较旧，请升级后端）';
+
+  @override
+  String get productSpecGroup => '规格组';
+
+  @override
+  String get productSpecGroupNone => '不加入规格组';
+
+  @override
+  String get productSpecGroupNew => '新建规格组';
+
+  @override
+  String get productSpecGroupHint => '同商品不同规格可共享营养成分表';
+
+  @override
+  String get productSimilarTitle => '相似商品';
+
+  @override
+  String get productSimilarJoinGroup => '加入规格组';
+
+  @override
+  String get productSimilarOpen => '查看';
+
+  @override
+  String get productSimilarAppendBarcode => '追加条码';
+
+  @override
+  String get productSimilarMerge => '合并';
+
+  @override
+  String get productSimilarBarcodeAppended => '条码已追加';
+
+  @override
+  String get productSpecGroupManage => '商品规格组';
+
+  @override
+  String get productSpecGroupCreate => '新建规格组';
+
+  @override
+  String get productSpecGroupName => '规格组名称';
+
+  @override
+  String get productSpecGroupIngredient => '关联原料';
+
+  @override
+  String get productSpecGroupEmpty => '还没有规格组';
+
+  @override
+  String productSpecGroupMemberCount(int count) {
+    return '$count 个规格';
+  }
+
+  @override
+  String get productSpecGroupEditNutrition => '编辑共享营养';
+
+  @override
+  String get productSpecGroupDelete => '删除规格组';
+
+  @override
+  String productSpecGroupDeleteConfirm(String name) {
+    return '确定删除规格组「$name」？';
+  }
+
+  @override
+  String get productSpecGroupCreated => '规格组已创建';
+
+  @override
+  String get productSpecGroupDeleted => '规格组已删除';
+
+  @override
+  String get productSpecGroupNoComparablePrice => '无法按 kg/L 折算';
+
+  @override
+  String get productSpecGroupPickProduct => '选择商品（自动带入名称/营养）';
+
+  @override
+  String get productSpecGroupEdit => '编辑规格组';
+
+  @override
+  String get productSpecGroupUpdated => '规格组已更新';
 }

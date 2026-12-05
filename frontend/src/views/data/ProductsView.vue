@@ -5,6 +5,22 @@
     <v-app-bar-title class="text-h6">{{ t('products.title') }}</v-app-bar-title>
     <template #append>
       <CalcContextMenu />
+      <v-btn
+        v-if="mdAndUp"
+        variant="text"
+        prepend-icon="mdi-package-variant-closed"
+        @click="showSpecGroupsDialog = true"
+      >
+        {{ t('products.specGroupManage') }}
+      </v-btn>
+      <v-btn
+        v-else
+        icon="mdi-package-variant-closed"
+        variant="text"
+        :aria-label="t('products.specGroupManage')"
+        :title="t('products.specGroupManage')"
+        @click="showSpecGroupsDialog = true"
+      />
       <v-btn icon="mdi-refresh" variant="text" :loading="loading" @click="loadProducts" />
     </template>
   </v-app-bar>
@@ -74,7 +90,7 @@
                 >{{ alias }}</v-chip>
                 <br>
               </template>
-              <span>{{ item.brand || t('products.noBrand') }}</span>
+              <span v-if="item.spec_group_name">{{ item.spec_group_name }}</span>
               <span v-if="item.latest_price != null" class="text-tertiary font-weight-bold ms-2">
                 {{ formatMoney(item.latest_price, userCurrency) }}<span v-if="item.latest_price_unit" class="text-caption font-weight-regular text-medium-emphasis"> / {{ item.latest_price_unit }}</span>
               </span>
@@ -142,7 +158,7 @@
                   class="me-1"
                 >{{ alias }}</v-chip>
               </div>
-              <div class="text-caption text-medium-emphasis">{{ item.brand || t('products.noBrand') }}</div>
+              <div v-if="item.spec_group_name" class="text-caption text-medium-emphasis">{{ item.spec_group_name }}</div>
               <div v-if="item.latest_price != null" class="text-subtitle-1 font-weight-bold text-tertiary">
                 {{ formatMoney(item.latest_price, userCurrency) }}<span v-if="item.latest_price_unit" class="text-caption font-weight-regular text-medium-emphasis"> / {{ item.latest_price_unit }}</span>
               </div>
@@ -197,6 +213,8 @@
       style="bottom: 80px; inset-inline-end: 24px"
       @click="showAddDialog = true"
     />
+
+    <SpecGroupsDialog v-model="showSpecGroupsDialog" />
 
     <!-- 快速记录价格对话框 -->
     <QuickPriceRecordDialog
@@ -297,17 +315,33 @@
                 />
               </div>
             </v-expand-transition>
-            <v-text-field
-              v-model="form.brand"
-              :label="t('products.brand')"
-              variant="outlined"
-              class="mb-4"
-            />
-            <BarcodeField
-              v-model="form.barcode"
+            <ProductBarcodesEditor
+              v-model="form.barcodes"
               :loading="barcodeLookupLoading"
               class="mb-4"
-              @barcode="handleBarcode"
+              @added="handleBarcode"
+            />
+            <v-select
+              v-model="form.spec_group_id"
+              :items="specGroupOptions"
+              item-title="name"
+              item-value="id"
+              :label="t('products.specGroup')"
+              :no-data-text="t('products.specGroupNoData')"
+              :hint="t('products.specGroupHint')"
+              persistent-hint
+              variant="outlined"
+              clearable
+              class="mb-4"
+            />
+            <v-text-field
+              v-if="!form.spec_group_id"
+              v-model="form.spec_group_name"
+              :label="t('products.specGroupNew')"
+              :hint="t('products.specGroupNewHint')"
+              persistent-hint
+              variant="outlined"
+              class="mb-4"
             />
             <v-combobox
               v-model="form.aliases"
@@ -345,6 +379,13 @@
             <div class="text-caption text-medium-emphasis mt-2">
               {{ t('products.draftSavedTogether', { target: t('common.entityProduct') }) }}
             </div>
+            <SimilarProductsPanel
+              :name="form.name"
+              :ingredient-id="form.ingredient_id"
+              :barcode="form.barcodes[0] || ''"
+              class="mt-4"
+              @action="onSimilarAction"
+            />
           </v-form>
         </v-card-text>
         <v-card-actions>
@@ -384,7 +425,9 @@ import { getErrorMessage } from '@/utils/errorHandler'
 import { useMobileDrawerControl } from '@/composables/useMobileDrawer'
 import QuickPriceRecordDialog from '@/components/prices/QuickPriceRecordDialog.vue'
 import FilterBar from '@/components/common/FilterBar.vue'
-import BarcodeField from '@/components/common/BarcodeField.vue'
+import ProductBarcodesEditor from '@/components/products/ProductBarcodesEditor.vue'
+import SimilarProductsPanel from '@/components/products/SimilarProductsPanel.vue'
+import SpecGroupsDialog from '@/components/products/SpecGroupsDialog.vue'
 import type { FilterConfig } from '@/components/common/FilterBar.vue'
 import { useLatestPrices, formatUnitPrice } from '@/composables/useLatestPrices'
 import { useUserCurrency } from '@/composables/useUserCurrency'
@@ -416,8 +459,10 @@ const { smAndDown, mdAndDown, md, lgAndUp } = useDisplay()
 interface Product {
   id: number
   name: string
-  brand?: string
   barcode?: string
+  barcodes?: string[]
+  spec_group_id?: number | null
+  spec_group_name?: string | null
   aliases?: string[]
   description?: string
   created_at?: string
@@ -455,6 +500,7 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const search = ref((route.query.search as string) || '')
 const showAddDialog = ref(false)
+const showSpecGroupsDialog = ref(false)
 const saving = ref(false)
 const barcodeLookupLoading = ref(false)
 const createNewIngredient = ref(false)
@@ -472,10 +518,40 @@ const selectedIngredient = ref<Ingredient | null>(null)
 
 const form = ref({
   name: '',
-  brand: '',
-  barcode: '',
+  barcodes: [] as string[],
   aliases: [] as string[],
-  ingredient_id: null as number | null
+  ingredient_id: null as number | null,
+  spec_group_id: null as number | null,
+  spec_group_name: '',
+})
+
+// 当前原料下的规格组
+const specGroupOptions = ref<{ id: number; name: string }[]>([])
+async function loadSpecGroups() {
+  if (!form.value.ingredient_id) {
+    specGroupOptions.value = []
+    return
+  }
+  try {
+    const rows = await api.get('/product-spec-groups', {
+      params: { ingredient_id: form.value.ingredient_id },
+    })
+    specGroupOptions.value = (rows || []).map((row: any) => ({ id: row.id, name: row.name }))
+  } catch {
+    specGroupOptions.value = []
+  }
+}
+watch(() => form.value.ingredient_id, async () => {
+  // 从相似商品「加入规格组」后已选中的组：换到同一原料时保留
+  const keepGroupId = form.value.spec_group_id
+  await loadSpecGroups()
+  const keep = keepGroupId != null && specGroupOptions.value.some(o => o.id === keepGroupId)
+  if (keep) {
+    form.value.spec_group_id = keepGroupId
+    return
+  }
+  form.value.spec_group_id = null
+  form.value.spec_group_name = ''
 })
 
 // 「新增对应原料」要新建的原料：名称留空 / 与商品同名时按商品名称创建
@@ -523,14 +599,16 @@ function consumePrefill() {
   if (storedPrefill) sessionStorage.removeItem('barcode-new-product')
 
   const barcode = queryValue('barcode') || storedPrefill?.barcode || ''
-  const name = queryValue('name') || storedPrefill?.name || ''
+  let name = queryValue('name') || storedPrefill?.name || ''
   const brand = queryValue('brand') || storedPrefill?.brand || ''
   const returnPath = queryValue('returnTo')
   if (!barcode && !name && !brand && !returnPath) return
 
-  form.value.barcode = barcode
+  // 品牌字段已删除：外部/旧链接带来的品牌并进名称
+  if (brand && !name.includes(brand)) name = `${brand} ${name}`.trim()
+  form.value.barcodes = barcode ? [barcode] : []
   form.value.name = name
-  form.value.brand = brand
+  if (barcode) handleBarcode(barcode)
   if (returnPath.startsWith('/') && !returnPath.startsWith('//')) {
     returnTo.value = returnPath
   }
@@ -542,14 +620,22 @@ function consumePrefill() {
 }
 
 async function handleBarcode(code: string) {
-  form.value.barcode = code.trim()
+  const barcode = (code || '').trim()
+  if (!barcode) return
   barcodeLookupLoading.value = true
   try {
-    const result = await lookupBarcode(form.value.barcode)
+    const result = await lookupBarcode(barcode)
     if (result.found) {
-      if (!form.value.name.trim()) form.value.name = result.product.name || ''
-      if (!form.value.brand.trim()) form.value.brand = result.product.brand || ''
-      notify(t('products.barcodeFilled'), 'success')
+      if (!form.value.name.trim()) {
+        const brand = (result.product.brand || '').trim()
+        const name = (result.product.name || '').trim()
+        form.value.name = brand && name && !name.includes(brand) ? `${brand} ${name}` : name
+      }
+      if (result.product.id) {
+        notify(t('products.barcodeBelongsToExisting', { name: result.product.name }), 'info')
+      } else {
+        notify(t('products.barcodeFilled'), 'success')
+      }
     } else if (!result.has_enabled_providers) {
       notify(t('products.noMatchingProductNoService'), 'info')
     } else {
@@ -557,6 +643,52 @@ async function handleBarcode(code: string) {
     }
   } finally {
     barcodeLookupLoading.value = false
+  }
+}
+
+async function onSimilarAction(payload: { action: string; product: any }) {
+  const { action, product } = payload
+  if (action === 'open' || action === 'use_existing' || action === 'merge') {
+    showAddDialog.value = false
+    router.push(`/products/${product.id}`)
+    return
+  }
+  if (action === 'join_group') {
+    if (product.spec_group_id) {
+      form.value.spec_group_id = product.spec_group_id
+      form.value.spec_group_name = ''
+      return
+    }
+    // 相似商品还没有组：先把它作为初始成员建组，当前商品保存时再加入 → 两个商品同组
+    try {
+      const group = await api.post('/product-spec-groups', {
+        name: product.name,
+        ingredient_id: product.ingredient_id,
+        initial_product_id: product.id,
+      })
+      form.value.spec_group_id = group.id
+      form.value.spec_group_name = ''
+      await loadSpecGroups()
+      notify(t('products.specGroupCreated'), 'success')
+    } catch (e: any) {
+      notify(getErrorMessage(e, t('products.saveProductFailed')), 'error')
+    }
+    return
+  }
+  if (action === 'append_barcode') {
+    const code = (form.value.barcodes[0] || '').trim()
+    if (!code) return
+    try {
+      await api.post(`/products/entity/${product.id}/barcodes`, {
+        barcode: code,
+        barcode_type: 'internal',
+        is_primary: false,
+      })
+      notify(t('products.barcodeAppended', { name: product.name }), 'success')
+      form.value.barcodes = form.value.barcodes.filter(item => item !== code)
+    } catch (e: any) {
+      notify(getErrorMessage(e, t('products.saveProductFailed')), 'error')
+    }
   }
 }
 
@@ -582,7 +714,6 @@ const syncToUrl = () => {
 
 // 筛选器相关
 const categoryOptions = ref<{ value: number; title: string }[]>([])
-const brandOptions = ref<{ value: string; title: string }[]>([])
 const requestFilters = ref<Record<string, any>>({})
 
 const productFilters = computed<FilterConfig[]>(() => [
@@ -601,14 +732,6 @@ const productFilters = computed<FilterConfig[]>(() => [
     items: categoryOptions.value,
     minWidth: '160px',
     maxWidth: '220px',
-  },
-  {
-    key: 'brands',
-    label: t('products.filterBrand'),
-    type: 'select',
-    items: brandOptions.value,
-    minWidth: '140px',
-    maxWidth: '200px',
   },
   {
     key: 'favorites_only',
@@ -659,17 +782,6 @@ const loadCategories = async () => {
     }))
   } catch (e: any) {
     console.error('Failed to load categories', e)
-  }
-}
-
-const loadBrands = async () => {
-  try {
-    const response = await api.get('/products/entity', { params: { limit: 1000 } })
-    const products: any[] = response.items || []
-    const uniqueBrands = [...new Set(products.map((p: any) => p.brand).filter(Boolean))]
-    brandOptions.value = uniqueBrands.map(b => ({ value: b, title: b }))
-  } catch (e: any) {
-    console.error('Failed to load brands', e)
   }
 }
 
@@ -861,9 +973,6 @@ const loadProducts = async () => {
     if (requestFilters.value.ingredient_category_ids?.length) {
       params.ingredient_category_ids = requestFilters.value.ingredient_category_ids.join(',')
     }
-    if (requestFilters.value.brands?.length) {
-      params.brands = requestFilters.value.brands.join(',')
-    }
     // 特殊条件参数
     if (requestFilters.value.special_conditions?.length) {
       for (const cond of requestFilters.value.special_conditions) {
@@ -976,7 +1085,14 @@ const saveItem = async () => {
     total.value++
     showAddDialog.value = false
     createNewIngredient.value = false
-    form.value = { name: '', brand: '', barcode: '', aliases: [], ingredient_id: null }
+    form.value = {
+      name: '',
+      barcodes: [],
+      aliases: [],
+      ingredient_id: null,
+      spec_group_id: null,
+      spec_group_name: '',
+    }
     resetNewIngredient()
     selectedIngredient.value = null
     ingredientSearch.value = ''
@@ -999,7 +1115,6 @@ onMounted(() => {
   loadProducts()
   loadIngredients()
   loadCategories()
-  loadBrands()
   loadPendingProposals()
   loadFavorites()
   window.addEventListener('app-refresh', loadProducts)

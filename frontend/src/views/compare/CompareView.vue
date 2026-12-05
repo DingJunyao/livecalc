@@ -146,7 +146,7 @@
             <div class="d-flex align-start flex-wrap ga-3">
               <!-- 原料与商品分开添加（两个独立下拉，chips 带类型前缀） -->
               <v-autocomplete
-                v-model="ingredientSelection.ids"
+                v-model="ingredientSel.ids"
                 :items="mergedIngredientOptions"
                 :loading="ingredientSel.loading"
                 v-model:search="ingredientSel.search"
@@ -169,7 +169,7 @@
                 </template>
               </v-autocomplete>
               <v-autocomplete
-                v-model="productSelection.ids"
+                v-model="productSel.ids"
                 :items="mergedProductOptions"
                 :loading="productSel.loading"
                 v-model:search="productSel.search"

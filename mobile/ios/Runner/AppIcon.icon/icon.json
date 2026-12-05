@@ -1,0 +1,27 @@
+{
+  "fill" : {
+    "automatic-gradient" : "extended-srgb:0.33333,0.54510,0.18431,1.00000"
+  },
+  "groups" : [
+    {
+      "name" : "Glyph",
+      "layers" : [
+        {
+          "name" : "Glyph",
+          "image-name" : "Glyph.svg",
+          "hidden" : false,
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [0, 0]
+          }
+        }
+      ]
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [
+      "iOS"
+    ]
+  }
+}

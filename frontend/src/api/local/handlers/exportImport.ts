@@ -42,6 +42,7 @@ const EXPORT_STORES = [
   'recipe_cost_history',
   'product_weight_overrides',
   'product_barcodes',
+  'product_spec_groups',
 ] as const
 
 /**
@@ -57,6 +58,7 @@ const FILE_STORE_MAP: Record<string, string> = {
   'nutritions.json': 'nutrition_data',
   'products.json': 'products',
   'product_barcodes.json': 'product_barcodes',
+  'product_spec_groups.json': 'product_spec_groups',
   'price_records.json': 'product_records',
   'merchants.json': 'merchants',
   'ingredient_hierarchy.json': 'ingredient_hierarchy',

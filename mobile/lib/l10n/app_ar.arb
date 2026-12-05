@@ -595,7 +595,9 @@
   "nutritionFromProductsTooltip": "غير مسجّل في المكوّن — متوسط مرجّح لتغذية {count} من المنتجات التابعة",
   "@nutritionFromProductsTooltip": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "@nutritionNutrientSugar": {},
@@ -906,7 +908,9 @@
   "priceNoProductFoundCreate": "لم يتم العثور على «{name}»، انقر لإضافة منتج",
   "@priceNoProductFoundCreate": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "quickFillTitle": "تعبئة سريعة",
@@ -1303,7 +1307,9 @@
   "productBarcodeExists": "هذا الرمز الشريطي يخص المنتج \"{name}\" بالفعل، لا حاجة لإعادة إنشائه.",
   "@productBarcodeExists": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "productTags": "الوسوم",
@@ -1640,9 +1646,6 @@
   "plansTypeRecipe": "وصفة",
   "plansTypeIngredient": "مكوّن",
   "plansTypeProduct": "منتج",
-  "plansTypeRecipe": "وصفة",
-  "plansTypeIngredient": "مكوّن",
-  "plansTypeProduct": "منتج",
   "homeSwapAll": "تبديل الكل",
   "@homeSwapAll": {},
   "homeNotSet": "غير محدد",
@@ -1724,12 +1727,13 @@
     }
   },
   "recipeCostPerServings": "{amount} / {count} حصة",
-"recipeCostPerServing": "{amount} / حصة",
+  "recipeCostPerServing": "{amount} / حصة",
   "@recipeCostPerServing": {
     "placeholders": {
       "amount": {}
     }
-  },  "@recipeCostPerServings": {
+  },
+  "@recipeCostPerServings": {
     "placeholders": {
       "amount": {},
       "count": {}
@@ -2341,7 +2345,7 @@
       "message": {}
     }
   },
-    "blacklistActionFailed": "فشلت العملية: {message}",
+  "blacklistActionFailed": "فشلت العملية: {message}",
   "@blacklistActionFailed": {
     "placeholders": {
       "message": {}
@@ -2384,15 +2388,31 @@
   "compareLowestIndex": "الأدنى",
   "@compareLowestIndex": {},
   "compareRecordCount": "{count} سجل",
-  "@compareRecordCount": {"placeholders": {"count": {}}},
+  "@compareRecordCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareEntityCount": "{count} منتج",
-  "@compareEntityCount": {"placeholders": {"count": {}}},
+  "@compareEntityCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "comparePriceIndexTitle": "مؤشر الأسعار ({base} = 100)",
-  "@comparePriceIndexTitle": {"placeholders": {"base": {}}},
+  "@comparePriceIndexTitle": {
+    "placeholders": {
+      "base": {}
+    }
+  },
   "comparePriceIndexCaption": "مؤشر الأسعار",
   "@comparePriceIndexCaption": {},
   "compareBasketNote": "سلة من {count} منتج له أسعار في المنطقة المرجعية خلال سنة",
-  "@compareBasketNote": {"placeholders": {"count": {}}},
+  "@compareBasketNote": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareBasketTrendTitle": "اتجاه سعر السلة",
   "@compareBasketTrendTitle": {},
   "compareTrendUnit": "يوان/جين",
@@ -2400,7 +2420,11 @@
   "compareByRegion": "حسب المنطقة",
   "@compareByRegion": {},
   "compareRegionsSuffix": "و {count} مناطق",
-  "@compareRegionsSuffix": {"placeholders": {"count": {}}},
+  "@compareRegionsSuffix": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareEntityTypeIngredient": "المواد",
   "@compareEntityTypeIngredient": {},
   "compareEntityTypeProduct": "المنتجات",
@@ -2420,7 +2444,11 @@
   "compareUnassignedNote": "التجار بدون منطقة تُحتسب في كل منطقة",
   "@compareUnassignedNote": {},
   "compareStaleRecord": "آخر سجل قبل {days} يوم",
-  "@compareStaleRecord": {"placeholders": {"days": {}}},
+  "@compareStaleRecord": {
+    "placeholders": {
+      "days": {}
+    }
+  },
   "compareNoRegionData": "لا توجد أسعار في هذه المناطق",
   "@compareNoRegionData": {},
   "compareUnknownRegion": "منطقة غير معروفة",
@@ -2465,7 +2493,7 @@
   "@compareHeatmapModeOverall": {},
   "compareHeatmapPickEntity": "اختر مادة أو منتجًا",
   "@compareHeatmapPickEntity": {},
-  "compareHeatmapOverallNote": "يُلوَّن كل تاجر حسب مؤشر سلة أسعاره (الوسيط = 100)",
+  "compareHeatmapOverallNote": "يُلوَّن كل تاجر حسب مؤشر سلة أسعاره (وسيط كل التجار = 100؛ أساس مختلف عن مؤشر النظرة العامة، لا يُقارن مباشرة)",
   "@compareHeatmapOverallNote": {},
   "compareHeatmapEmpty": "لا توجد أسعار تجار بإحداثيات في المناطق المحددة",
   "@compareHeatmapEmpty": {},
@@ -2556,5 +2584,67 @@
   "aboutAppleMapName": "خرائط Apple",
   "@aboutAppleMapName": {},
   "aboutServerVersionMissing": "غير مُبلَّغ (إصدار الخادم قديم، يرجى ترقيته)",
-  "@aboutServerVersionMissing": {}
+  "@aboutServerVersionMissing": {},
+  "productSpecGroup": "مجموعة الأحجام",
+  "@productSpecGroup": {},
+  "productSpecGroupNone": "بدون مجموعة أحجام",
+  "@productSpecGroupNone": {},
+  "productSpecGroupNew": "مجموعة أحجام جديدة",
+  "@productSpecGroupNew": {},
+  "productSpecGroupHint": "يمكن للأحجام المختلفة مشاركة جدول التغذية",
+  "@productSpecGroupHint": {},
+  "productSimilarTitle": "منتجات مشابهة",
+  "@productSimilarTitle": {},
+  "productSimilarJoinGroup": "الانضمام للمجموعة",
+  "@productSimilarJoinGroup": {},
+  "productSimilarOpen": "عرض",
+  "@productSimilarOpen": {},
+  "productSimilarAppendBarcode": "إضافة الباركود",
+  "@productSimilarAppendBarcode": {},
+  "productSimilarMerge": "دمج",
+  "@productSimilarMerge": {},
+  "productSimilarBarcodeAppended": "تمت إضافة الباركود",
+  "@productSimilarBarcodeAppended": {},
+  "productSpecGroupManage": "مجموعات أحجام المنتجات",
+  "@productSpecGroupManage": {},
+  "productSpecGroupCreate": "مجموعة أحجام جديدة",
+  "@productSpecGroupCreate": {},
+  "productSpecGroupName": "اسم مجموعة الأحجام",
+  "@productSpecGroupName": {},
+  "productSpecGroupIngredient": "المكوّن المرتبط",
+  "@productSpecGroupIngredient": {},
+  "productSpecGroupEmpty": "لا توجد مجموعات أحجام بعد",
+  "@productSpecGroupEmpty": {},
+  "productSpecGroupMemberCount": "{count} أحجام",
+  "@productSpecGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "productSpecGroupEditNutrition": "تعديل التغذية المشتركة",
+  "@productSpecGroupEditNutrition": {},
+  "productSpecGroupDelete": "حذف مجموعة الأحجام",
+  "@productSpecGroupDelete": {},
+  "productSpecGroupDeleteConfirm": "هل تريد حذف مجموعة الأحجام \"{name}\"؟",
+  "@productSpecGroupDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "productSpecGroupCreated": "تم إنشاء مجموعة الأحجام",
+  "@productSpecGroupCreated": {},
+  "productSpecGroupDeleted": "تم حذف مجموعة الأحجام",
+  "@productSpecGroupDeleted": {},
+  "productSpecGroupNoComparablePrice": "لا يمكن التحويل إلى kg/L",
+  "@productSpecGroupNoComparablePrice": {},
+  "productSpecGroupPickProduct": "اختر منتجاً (يُنسخ الاسم/التغذية)",
+  "@productSpecGroupPickProduct": {},
+  "productSpecGroupEdit": "تعديل مجموعة الأحجام",
+  "@productSpecGroupEdit": {},
+  "productSpecGroupUpdated": "تم تحديث مجموعة الأحجام",
+  "@productSpecGroupUpdated": {}
 }

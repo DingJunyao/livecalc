@@ -359,8 +359,6 @@ class _PriceRecordFormScreenState extends ConsumerState<PriceRecordFormScreen> {
                 Text('${l10n.productBarcode}: $code'),
                 if (result.product.name?.isNotEmpty == true)
                   Text('${l10n.priceNameLabel}: ${result.product.name}'),
-                if (result.product.brand?.isNotEmpty == true)
-                  Text('${l10n.productBrand}: ${result.product.brand}'),
               ],
             ),
             actions: [

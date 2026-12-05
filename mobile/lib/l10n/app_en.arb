@@ -595,7 +595,9 @@
   "nutritionFromProductsTooltip": "Not recorded on the ingredient — weighted average of {count} product(s) nutrition below",
   "@nutritionFromProductsTooltip": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "@nutritionNutrientSugar": {},
@@ -906,7 +908,9 @@
   "priceNoProductFoundCreate": "No match for \"{name}\" — tap to create a product",
   "@priceNoProductFoundCreate": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "quickFillTitle": "Quick fill",
@@ -1303,7 +1307,9 @@
   "productBarcodeExists": "This barcode already belongs to \"{name}\", no need to create it again.",
   "@productBarcodeExists": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "productTags": "Tags",
@@ -1640,9 +1646,6 @@
   "plansTypeRecipe": "Recipe",
   "plansTypeIngredient": "Ingredient",
   "plansTypeProduct": "Product",
-  "plansTypeRecipe": "Recipe",
-  "plansTypeIngredient": "Ingredient",
-  "plansTypeProduct": "Product",
   "homeSwapAll": "Swap all",
   "@homeSwapAll": {},
   "homeNotSet": "Not set",
@@ -1724,12 +1727,13 @@
     }
   },
   "recipeCostPerServings": "{amount} / {count} servings",
-"recipeCostPerServing": "{amount} / serving",
+  "recipeCostPerServing": "{amount} / serving",
   "@recipeCostPerServing": {
     "placeholders": {
       "amount": {}
     }
-  },  "@recipeCostPerServings": {
+  },
+  "@recipeCostPerServings": {
     "placeholders": {
       "amount": {},
       "count": {}
@@ -2341,7 +2345,7 @@
       "message": {}
     }
   },
-    "blacklistActionFailed": "Operation failed: {message}",
+  "blacklistActionFailed": "Operation failed: {message}",
   "@blacklistActionFailed": {
     "placeholders": {
       "message": {}
@@ -2384,15 +2388,31 @@
   "compareLowestIndex": "Lowest",
   "@compareLowestIndex": {},
   "compareRecordCount": "{count} records",
-  "@compareRecordCount": {"placeholders": {"count": {}}},
+  "@compareRecordCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareEntityCount": "{count} products",
-  "@compareEntityCount": {"placeholders": {"count": {}}},
+  "@compareEntityCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "comparePriceIndexTitle": "Price index ({base} = 100)",
-  "@comparePriceIndexTitle": {"placeholders": {"base": {}}},
+  "@comparePriceIndexTitle": {
+    "placeholders": {
+      "base": {}
+    }
+  },
   "comparePriceIndexCaption": "price index",
   "@comparePriceIndexCaption": {},
   "compareBasketNote": "Basket of {count} products priced in the base region within a year",
-  "@compareBasketNote": {"placeholders": {"count": {}}},
+  "@compareBasketNote": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareBasketTrendTitle": "Basket price trend",
   "@compareBasketTrendTitle": {},
   "compareTrendUnit": "¥/jin (500 g)",
@@ -2400,7 +2420,11 @@
   "compareByRegion": "By region",
   "@compareByRegion": {},
   "compareRegionsSuffix": "and {count} regions",
-  "@compareRegionsSuffix": {"placeholders": {"count": {}}},
+  "@compareRegionsSuffix": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareEntityTypeIngredient": "Ingredients",
   "@compareEntityTypeIngredient": {},
   "compareEntityTypeProduct": "Products",
@@ -2420,7 +2444,11 @@
   "compareUnassignedNote": "Merchants without a region count in every region",
   "@compareUnassignedNote": {},
   "compareStaleRecord": "last recorded {days} days ago",
-  "@compareStaleRecord": {"placeholders": {"days": {}}},
+  "@compareStaleRecord": {
+    "placeholders": {
+      "days": {}
+    }
+  },
   "compareNoRegionData": "No price data in these regions",
   "@compareNoRegionData": {},
   "compareUnknownRegion": "Unknown region",
@@ -2465,7 +2493,7 @@
   "@compareHeatmapModeOverall": {},
   "compareHeatmapPickEntity": "Pick an ingredient or product",
   "@compareHeatmapPickEntity": {},
-  "compareHeatmapOverallNote": "Each merchant colored by its basket price index (median = 100)",
+  "compareHeatmapOverallNote": "Each merchant colored by its basket price index (map-wide merchant median = 100; different base from the overview index, not directly comparable)",
   "@compareHeatmapOverallNote": {},
   "compareHeatmapEmpty": "No geocoded merchant prices in the selected regions",
   "@compareHeatmapEmpty": {},
@@ -2556,5 +2584,67 @@
   "aboutAppleMapName": "Apple Maps",
   "@aboutAppleMapName": {},
   "aboutServerVersionMissing": "Not reported (the server is outdated, please upgrade it)",
-  "@aboutServerVersionMissing": {}
+  "@aboutServerVersionMissing": {},
+  "productSpecGroup": "Spec group",
+  "@productSpecGroup": {},
+  "productSpecGroupNone": "No spec group",
+  "@productSpecGroupNone": {},
+  "productSpecGroupNew": "New spec group",
+  "@productSpecGroupNew": {},
+  "productSpecGroupHint": "Different specs can share the nutrition table",
+  "@productSpecGroupHint": {},
+  "productSimilarTitle": "Similar products",
+  "@productSimilarTitle": {},
+  "productSimilarJoinGroup": "Join group",
+  "@productSimilarJoinGroup": {},
+  "productSimilarOpen": "Open",
+  "@productSimilarOpen": {},
+  "productSimilarAppendBarcode": "Append barcode",
+  "@productSimilarAppendBarcode": {},
+  "productSimilarMerge": "Merge",
+  "@productSimilarMerge": {},
+  "productSimilarBarcodeAppended": "Barcode appended",
+  "@productSimilarBarcodeAppended": {},
+  "productSpecGroupManage": "Product spec groups",
+  "@productSpecGroupManage": {},
+  "productSpecGroupCreate": "New spec group",
+  "@productSpecGroupCreate": {},
+  "productSpecGroupName": "Spec group name",
+  "@productSpecGroupName": {},
+  "productSpecGroupIngredient": "Linked ingredient",
+  "@productSpecGroupIngredient": {},
+  "productSpecGroupEmpty": "No spec groups yet",
+  "@productSpecGroupEmpty": {},
+  "productSpecGroupMemberCount": "{count} specs",
+  "@productSpecGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "productSpecGroupEditNutrition": "Edit shared nutrition",
+  "@productSpecGroupEditNutrition": {},
+  "productSpecGroupDelete": "Delete spec group",
+  "@productSpecGroupDelete": {},
+  "productSpecGroupDeleteConfirm": "Delete spec group \"{name}\"?",
+  "@productSpecGroupDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "productSpecGroupCreated": "Spec group created",
+  "@productSpecGroupCreated": {},
+  "productSpecGroupDeleted": "Spec group deleted",
+  "@productSpecGroupDeleted": {},
+  "productSpecGroupNoComparablePrice": "Cannot normalize to kg/L",
+  "@productSpecGroupNoComparablePrice": {},
+  "productSpecGroupPickProduct": "Pick a product (name/nutrition inherited)",
+  "@productSpecGroupPickProduct": {},
+  "productSpecGroupEdit": "Edit spec group",
+  "@productSpecGroupEdit": {},
+  "productSpecGroupUpdated": "Spec group updated",
+  "@productSpecGroupUpdated": {}
 }

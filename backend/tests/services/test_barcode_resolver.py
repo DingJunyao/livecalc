@@ -100,7 +100,7 @@ def test_primary_product_barcode_wins(db_session):
         "id": product.id,
         "barcode": "9900000000001",
         "name": "Primary Milk",
-        "brand": "Brand",
+        "brand": None,
         "spec": None,
         "manufacturer": None,
         "image_url": "https://example.test/milk.jpg",

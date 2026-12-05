@@ -245,7 +245,6 @@
         <v-card-text>
           <div class="text-body-2">{{ t('prices.barcode') }}：{{ createProductData.barcode }}</div>
           <div v-if="createProductData.name" class="text-body-2">{{ t('prices.name') }}：{{ createProductData.name }}</div>
-          <div v-if="createProductData.brand" class="text-body-2">{{ t('prices.brand') }}：{{ createProductData.brand }}</div>
           <div v-if="createProductData.spec" class="text-body-2">{{ t('prices.spec') }}：{{ createProductData.spec }}</div>
           <div v-if="createProductData.manufacturer" class="text-body-2">{{ t('prices.manufacturer') }}：{{ createProductData.manufacturer }}</div>
         </v-card-text>
@@ -380,7 +379,6 @@ const createProductDialog = ref(false)
 const createProductData = ref({
   barcode: '',
   name: '',
-  brand: '',
   spec: '',
   manufacturer: '',
 })
@@ -601,10 +599,11 @@ async function handleScannedBarcode(code: string) {
       appendProductRow({ id: result.product.id, name: result.product.name || '' })
       return
     }
+    const brand = (result.product.brand || '').trim()
+    const name = (result.product.name || '').trim()
     createProductData.value = {
       barcode: code,
-      name: result.product.name || '',
-      brand: result.product.brand || '',
+      name: brand && name && !name.includes(brand) ? `${brand} ${name}` : name,
       spec: result.product.spec || '',
       manufacturer: result.product.manufacturer || '',
     }
@@ -643,7 +642,6 @@ function goCreateProduct() {
   const prefill = {
     barcode: createProductData.value.barcode,
     name: createProductData.value.name,
-    brand: createProductData.value.brand,
   }
   sessionStorage.setItem(NEW_PRODUCT_KEY, JSON.stringify(prefill))
   void router.push({ path: '/data/products', query: { ...prefill, returnTo: '/prices/quick-fill' } })
@@ -654,7 +652,7 @@ function goCreateProductForRow(row: FillRow) {
   const name = (row.searchText || '').trim()
   if (!name) return
   saveDraft()
-  const prefill = { barcode: '', name, brand: '' }
+  const prefill = { barcode: '', name }
   sessionStorage.setItem(NEW_PRODUCT_KEY, JSON.stringify(prefill))
   void router.push({ path: '/data/products', query: { ...prefill, returnTo: '/prices/quick-fill' } })
 }

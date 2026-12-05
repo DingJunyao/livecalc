@@ -683,8 +683,10 @@ export async function getComparisonPlanCostTrend(_params: Record<string, string>
 // ==================== 三期：商家物价热力图 ====================
 
 /** GET /comparison/heatmap — 商家物价热力图（单品/整体两模式，口径与后端一致）。
- * 单品：每 (商家,商品) 最新记录 → ¥/斤 归一 → 同商家权重加权。
- * 整体：篮子=基准地区近一年有记录商品（上限 50），price_index 以全部商家价中位数=100。 */
+ * 每 (商家,商品) 取近一年「最近有记录日」当日均价（同日多条取均价）→ ¥/斤 归一
+ * → 同商家权重加权；参与商品全超 30 天时放开（标 is_stale），分位只取非陈旧商家。
+ * 整体：篮子=基准地区近一年有记录商品按记录数降序取前 50（稳定口径），
+ * price_index 以全部商家价中位数=100（与概览物价指数口径不同，不可直接对比）。 */
 export async function getComparisonHeatmap(_params: Record<string, string>, query?: any): Promise<any> {
   const mode = String(query?.mode || 'item') === 'overall' ? 'overall' : 'item'
   const regionIds = parseIds(query?.region_ids, MAX_REGIONS)
@@ -719,21 +721,20 @@ export async function getComparisonHeatmap(_params: Record<string, string>, quer
       productIds = [entityId]
     }
   } else {
-    // 篮子：基准地区近一年有记录的商品（上限 50）
+    // 篮子：基准地区近一年有记录的商品，按记录数降序 + 商品 id 兜底取前 50（稳定口径）
     const dayMs = 24 * 60 * 60 * 1000
     const cutoffMs = Date.parse(ctx.todayDay) - BASKET_WINDOW_DAYS * dayMs
-    const baseRecords = recordsInRegion(ctx, subtreeSets[0])
-    const seen = new Set<number>()
-    productIds = []
-    for (const r of baseRecords) {
-      const pid = Number(r.product_id)
+    const cnt = new Map<number, number>()
+    for (const r of recordsInRegion(ctx, subtreeSets[0])) {
       const ms = Date.parse(toLocalDayKey(r.recorded_at) || '')
-      if (!seen.has(pid) && Number.isFinite(ms) && ms >= cutoffMs) {
-        seen.add(pid)
-        productIds.push(pid)
-        if (productIds.length >= 50) break
-      }
+      if (!Number.isFinite(ms) || ms < cutoffMs) continue
+      const pid = Number(r.product_id)
+      cnt.set(pid, (cnt.get(pid) || 0) + 1)
     }
+    productIds = [...cnt.entries()]
+      .sort((a, b) => (b[1] - a[1]) || (a[0] - b[0]))
+      .slice(0, 50)
+      .map(([pid]) => pid)
   }
   if (!productIds.length) {
     return { mode, currency: DEFAULT_USER_CURRENCY, unit: CHINESE_JIN_NAME, items: [], buckets: {} }
@@ -745,53 +746,71 @@ export async function getComparisonHeatmap(_params: Record<string, string>, quer
     if (p?.id != null) entIdByPid.set(Number(p.id), p.ingredient_id ?? Number(p.id))
   }
 
-  // 每 (商家,商品) 的 ¥/斤 价样本（同商品多条记录取均价，权重加权得商家代表价）
-  const byMerchantProduct: Map<number, Map<number, number[]>> = new Map()
+  // 每 (商家,商品) 近一年「最近有记录日」当日均价（同日多条取均价，与后端同口径）
+  const dayMs = 24 * 60 * 60 * 1000
+  const cutoffMs = Date.parse(ctx.todayDay) - BASKET_WINDOW_DAYS * dayMs
+  const byMerchantProduct: Map<number, Map<number, Map<string, number[]>>> = new Map()
   for (const r of ctx.records) {
     const pid = Number(r.product_id)
     if (!pidSet.has(pid)) continue
     const mid = r.merchant_id == null ? null : Number(r.merchant_id)
     if (mid == null || !merchantById.has(mid)) continue
+    const day = toLocalDayKey(r.recorded_at) as string
+    if (!day) continue
+    const ms = Date.parse(day)
+    if (!Number.isFinite(ms) || ms < cutoffMs) continue
     const np = normalizeRecordToJin(r, ctx.units, ctx.overrides, ctx.densities, 'ingredient', entIdByPid.get(pid) ?? pid)
     const price = np.pricePerJin
     if (price == null || !isFinite(price)) continue
     if (!byMerchantProduct.has(mid)) byMerchantProduct.set(mid, new Map())
     const prodMap = byMerchantProduct.get(mid)!
-    const arr = prodMap.get(pid) || []
+    const dayMap = prodMap.get(pid) || new Map<string, number[]>()
+    const arr = dayMap.get(day) || []
     arr.push(price)
-    prodMap.set(pid, arr)
+    dayMap.set(day, arr)
+    prodMap.set(pid, dayMap)
+  }
+  // (mid,pid) → 最近有记录日的当日均价 + 最近有记录日
+  const mpPrice = new Map<string, { price: number; latestMs: number }>()
+  for (const [mid, prodMap] of byMerchantProduct) {
+    for (const [pid, dayMap] of prodMap) {
+      const days = [...dayMap.keys()].sort()
+      const lastDay = days[days.length - 1]
+      const arr = dayMap.get(lastDay)!
+      mpPrice.set(`${mid}:${pid}`, {
+        price: arr.reduce((a, b) => a + b, 0) / arr.length,
+        latestMs: Date.parse(lastDay),
+      })
+    }
   }
 
+  // 每商家：权重加权；参与商品全部超 30 天时放开（宁旧勿缺，标 is_stale）
+  const nowMs = Date.parse(ctx.todayDay)
   const merchantPrices = new Map<number, number>()
+  const merchantStale = new Map<number, boolean>()
   const sampleCounts = new Map<number, number>()
-  const latestByMerchant = new Map<number, number>() // ms
-  for (const [mid, prodMap] of byMerchantProduct) {
+  for (const mid of merchantById.keys()) {
+    const pidsWith = productIds.filter(pid => mpPrice.has(`${mid}:${pid}`))
+    if (!pidsWith.length) continue
+    const fresh = pidsWith.filter(pid => (nowMs - mpPrice.get(`${mid}:${pid}`)!.latestMs) / dayMs <= STALE_DAYS)
+    const pool = fresh.length ? fresh : pidsWith
     let num = 0
     let den = 0
-    for (const [pid, prices] of prodMap) {
+    for (const pid of pool) {
       const w = weights.get(pid) ?? 50
       if (w <= 0) continue
-      const avg = prices.reduce((a, b) => a + b, 0) / prices.length
-      num += avg * w
+      num += mpPrice.get(`${mid}:${pid}`)!.price * w
       den += w
     }
     if (den <= 0) continue
     merchantPrices.set(mid, Math.round((num / den) * 100) / 100)
-    sampleCounts.set(mid, prodMap.size)
-    // 该商家最新记录时间（用于陈旧判定）
-    let latest = 0
-    for (const r of ctx.records) {
-      if (Number(r.merchant_id) !== mid) continue
-      const ms = Date.parse(r.recorded_at || '')
-      if (Number.isFinite(ms) && ms > latest) latest = ms
-    }
-    latestByMerchant.set(mid, latest)
+    merchantStale.set(mid, fresh.length === 0)
+    sampleCounts.set(mid, pidsWith.length)
   }
 
-  const STALE_MS = STALE_DAYS * 24 * 60 * 60 * 1000
-  const nowMs = Date.now()
+  // 分位（非陈旧商家优先；全陈旧时用全部）
   const freshPrices = [...merchantPrices.entries()]
-    .filter(([mid]) => nowMs - (latestByMerchant.get(mid) || 0) <= STALE_MS)
+    .filter(([mid]) => !merchantStale.get(mid))
     .map(([, p]) => p)
   const allPrices = freshPrices.length ? freshPrices : [...merchantPrices.values()]
   const s = [...allPrices].sort((a, b) => a - b)
@@ -811,7 +830,7 @@ export async function getComparisonHeatmap(_params: Record<string, string>, quer
       is_open: m.is_open !== false,
       region_id: m.region_id ?? null,
       price,
-      is_stale: nowMs - (latestByMerchant.get(mid) || 0) > STALE_MS,
+      is_stale: merchantStale.get(mid) ?? false,
       sample_count: sampleCounts.get(mid) ?? 0,
       ...(mode === 'overall'
         ? { price_index: median && median > 0 ? Math.round(price / median * 1000) / 10 : null }

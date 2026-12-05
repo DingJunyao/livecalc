@@ -22,6 +22,9 @@ from app.services.proposals.executors.product_merge import ProductMergeExecutor
 from app.services.proposals.executors.usda_ingredient_match import UsdaIngredientMatchExecutor
 from app.services.proposals.executors.usda_product_match import UsdaProductMatchExecutor
 from app.services.proposals.executors.product_nutrition import ProductNutritionExecutor
+from app.services.proposals.executors.product_barcode import ProductBarcodeExecutor
+from app.services.proposals.executors.product_spec_group import ProductSpecGroupExecutor
+from app.services.proposals.executors.product_spec_group_nutrition import ProductSpecGroupNutritionExecutor
 
 
 def register_all(db=None) -> None:
@@ -89,6 +92,13 @@ def register_all(db=None) -> None:
 
     # 商品营养数据：全 manual（补空 auto 由端点 policy_override 覆盖）
     ExecutorRegistry.register(ProductNutritionExecutor(), default_policy="manual", default_risk="mid")
+
+    # 商品条码：修改/删除 manual（新增条码由端点直接生效）
+    ExecutorRegistry.register(ProductBarcodeExecutor(), default_policy="manual", default_risk="mid")
+
+    # 商品规格组：编辑/删除 manual；组共享营养 manual（补空 auto 由端点覆盖）
+    ExecutorRegistry.register(ProductSpecGroupExecutor(), default_policy="manual", default_risk="mid")
+    ExecutorRegistry.register(ProductSpecGroupNutritionExecutor(), default_policy="manual", default_risk="mid")
 
     # 加载持久化策略覆盖默认（system_config）
     if db is not None:

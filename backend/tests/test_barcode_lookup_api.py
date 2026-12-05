@@ -77,12 +77,13 @@ def test_local_barcode_lookup(as_admin, db_session):
             "id": product.id,
             "barcode": "9901000000001",
             "name": "Milk",
-            "brand": "Brand",
+            "brand": None,
             "spec": None,
             "manufacturer": None,
             "image_url": "https://example.test/milk.jpg",
         },
         "errors": [],
+        "has_enabled_providers": False,
     }
 
 

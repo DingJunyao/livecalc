@@ -368,11 +368,21 @@ export async function getProductNutrition(params: Record<string, string>): Promi
     if (coreNames.includes(key)) coreNutrients[key] = entry
   }
 
-  // 用 custom_nutrition_data 覆盖（mixin）
-  let source = 'ingredient'
-  if (product.custom_nutrition_data) {
-    source = 'custom'
-    const cnd = product.custom_nutrition_data
+  // 商品独立营养 > 规格组共享营养 > 原料
+  let ownNutrition = product.custom_nutrition_data || null
+  let source = ownNutrition ? 'product' : 'ingredient'
+  let specGroup: any = null
+  if (!ownNutrition && product.spec_group_id) {
+    specGroup = await getById('product_spec_groups', product.spec_group_id)
+    if (specGroup && specGroup.is_active !== false && specGroup.custom_nutrition_data) {
+      ownNutrition = specGroup.custom_nutrition_data
+      source = 'spec_group'
+    }
+  }
+
+  // 用有效覆盖数据（mixin）
+  if (ownNutrition) {
+    const cnd = ownNutrition
     let customItems: any[] = []
     if (Array.isArray(cnd)) customItems = cnd
     else if (cnd?.items) customItems = cnd.items
@@ -392,8 +402,8 @@ export async function getProductNutrition(params: Record<string, string>): Promi
   // 构建 custom_nutrition_data（前端编辑表单需要区分哪些是用户自定义的）
   const customAll: Record<string, any> = {}
   const customCore: Record<string, any> = {}
-  if (product.custom_nutrition_data) {
-    const cnd = product.custom_nutrition_data
+  if (ownNutrition) {
+    const cnd = ownNutrition
     let customItems: any[] = []
     if (Array.isArray(cnd)) customItems = cnd
     else if (cnd?.items) customItems = cnd.items
@@ -408,9 +418,7 @@ export async function getProductNutrition(params: Record<string, string>): Promi
     }
   }
 
-  const customRef = product.custom_nutrition_data && !Array.isArray(product.custom_nutrition_data)
-    ? product.custom_nutrition_data
-    : null
+  const customRef = ownNutrition && !Array.isArray(ownNutrition) ? ownNutrition : null
   const customRefAmount = Number(customRef?.reference_amount)
   const customRefUnit = String(customRef?.reference_unit ?? '').trim()
 
@@ -418,6 +426,10 @@ export async function getProductNutrition(params: Record<string, string>): Promi
     items: Object.entries(allNutrients).map(([k, v]) => ({ nutrient_name: k, ...v })),
     total: Object.keys(allNutrients).length,
     source,
+    product_custom_nutrition_data: product.custom_nutrition_data || null,
+    has_product_override: !!product.custom_nutrition_data,
+    spec_group_id: product.spec_group_id ?? null,
+    spec_group_name: specGroup?.name ?? null,
     reference_amount: customRefAmount > 0 ? customRefAmount : 100,
     reference_unit: customRefUnit || 'g',
     nutrition: { core_nutrients: coreNutrients, all_nutrients: allNutrients },

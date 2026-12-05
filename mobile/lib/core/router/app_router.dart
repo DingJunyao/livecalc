@@ -32,6 +32,7 @@ import '../../features/ingredients/screens/ingredient_form_screen.dart';
 import '../../features/products/screens/product_list_screen.dart';
 import '../../features/products/screens/product_detail_screen.dart';
 import '../../features/products/screens/product_form_screen.dart';
+import '../../features/products/screens/spec_groups_screen.dart';
 import '../../features/products/models/product.dart';
 import '../../features/comparison/screens/compare_screen.dart';
 import '../../features/favorites/screens/favorites_screen.dart';
@@ -376,6 +377,11 @@ GoRouter createAppRouter(
                   : null,
               isAdmin: ref.read(authProvider).user?.isAdmin == true,
             ),
+          ),
+          GoRoute(
+            path: '/products/spec-groups',
+            name: 'product-spec-groups',
+            builder: (_, __) => const SpecGroupsScreen(),
           ),
           GoRoute(
             path: '/products/:id',

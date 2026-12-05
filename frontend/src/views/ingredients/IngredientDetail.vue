@@ -520,7 +520,6 @@
               <!-- 左侧：名称 + 品牌 -->
               <div class="flex-grow-1" style="min-width: 0">
                 <div class="text-body-2 text-truncate">{{ product.name }}</div>
-                <div v-if="product.brand" class="text-caption text-medium-emphasis text-truncate">{{ product.brand }}</div>
               </div>
 
               <!-- 右侧：加载中/价格 + 迷你图 + 操作按钮 -->
@@ -2149,12 +2148,6 @@
               required
               class="mb-4"
             />
-            <v-text-field
-              v-model="productForm.brand"
-              :label="t('ingredients.brand')"
-              variant="outlined"
-              class="mb-4"
-            />
             <BarcodeField
               v-model="productForm.barcode"
               :loading="barcodeLookupLoading"
@@ -2644,7 +2637,6 @@ const editingProductId = ref<number | null>(null)
 const savingProduct = ref(false)
 const productForm = ref({
   name: '',
-  brand: '',
   barcode: '',
   aliases: [] as string[],
   priceWeight: 50 as number,
@@ -2677,8 +2669,11 @@ async function handleBarcodeLookup(code: string) {
   try {
     const result = await lookupBarcode(productForm.value.barcode)
     if (result.found) {
-      if (!productForm.value.name.trim()) productForm.value.name = result.product.name || ''
-      if (!productForm.value.brand.trim()) productForm.value.brand = result.product.brand || ''
+      if (!productForm.value.name.trim()) {
+        const brand = (result.product.brand || '').trim()
+        const name = (result.product.name || '').trim()
+        productForm.value.name = brand && name && !name.includes(brand) ? `${brand} ${name}` : name
+      }
       showMessage(t('ingredients.barcodeFilled'), 'success')
     } else {
       showMessage(result.errors[0] || t('ingredients.barcodeFallback'), 'info')
@@ -2696,7 +2691,7 @@ const deletingProductLoading = ref(false)
 const openAddProductDialog = () => {
   isEditingProduct.value = false
   editingProductId.value = null
-  productForm.value = { name: '', brand: '', barcode: '', aliases: [], priceWeight: 50, myWeight: 50, myWeightEnabled: false, globalWeightReadOnly: 50 }
+  productForm.value = { name: '', barcode: '', aliases: [], priceWeight: 50, myWeight: 50, myWeightEnabled: false, globalWeightReadOnly: 50 }
   showProductDialog.value = true
 }
 
@@ -2706,7 +2701,6 @@ const openEditProductDialog = (product: Product) => {
   editingProductId.value = product.id
   productForm.value = {
     name: product.name || '',
-    brand: product.brand || '',
     barcode: (product as any).barcode || '',
     aliases: [...((product as any).aliases || [])],
     priceWeight: (product as any).price_weight ?? 50,
@@ -2741,7 +2735,6 @@ const saveProduct = async () => {
       // 编辑
       const _payload: any = {
         name: productForm.value.name,
-        brand: productForm.value.brand || null,
         barcode: productForm.value.barcode || null,
         ingredient_id: ingredientId.value,
         aliases: productForm.value.aliases,
@@ -2771,7 +2764,6 @@ const saveProduct = async () => {
       // 新增
       const response = await api.post('/products/entity', {
         name: productForm.value.name,
-        brand: productForm.value.brand || null,
         barcode: productForm.value.barcode || null,
         ingredient_id: ingredientId.value,
         aliases: productForm.value.aliases,

@@ -19,6 +19,26 @@ import 'package:com_a4ding_livecalc/shared/services/entity_draft_persist.dart';
 class _FakeProductRepository extends ProductRepository {
   int? updatedIngredientId;
 
+  @override
+  Future<List<Map<String, dynamic>>> listSpecGroups(int ingredientId) async => const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> findSimilar({
+    String? name,
+    int? ingredientId,
+    String? barcode,
+    int? excludeProductId,
+  }) async => const [];
+
+  @override
+  Future<void> addBarcode(int productId, String barcode) async {}
+
+  @override
+  Future<List<Map<String, dynamic>>> listBarcodes(int productId) async => const [];
+
+  @override
+  Future<void> deleteBarcode(int barcodeId) async {}
+
   /// 编辑态会拉「我的权重」：不 fake 会打真实接口，测试里会一直转圈。
   @override
   Future<MyWeightInfo> getMyWeight(int productId) async => const MyWeightInfo(
@@ -334,7 +354,7 @@ Future<void> _selectIngredient(WidgetTester tester) async {
 /// 让卡片完成构建再定位。
 Future<void> _tapDraftTile(WidgetTester tester, String label) async {
   var tile = find.widgetWithText(ListTile, label);
-  for (var i = 0; i < 3 && tile.evaluate().isEmpty; i++) {
+  for (var i = 0; i < 8 && tile.evaluate().isEmpty; i++) {
     await tester.drag(find.byType(ListView).first, const Offset(0, -400));
     await tester.pumpAndSettle();
     tile = find.widgetWithText(ListTile, label);
@@ -600,6 +620,8 @@ void main() {
     await _closeDraftFlow(tester);
 
     // 换成 Cheese(6)：新原料没有「哈」→ 草稿单位被去掉并提示
+    await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Search and select a linked ingredient *'),
       'Cheese',
@@ -648,6 +670,8 @@ void main() {
     await _closeDraftFlow(tester);
 
     // 换成 Cheese(6)：新原料没有「颗」，全局单位里有 → 改指向，保留这条单位
+    await tester.drag(find.byType(ListView).first, const Offset(0, 2000));
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'Search and select a linked ingredient *'),
       'Cheese',

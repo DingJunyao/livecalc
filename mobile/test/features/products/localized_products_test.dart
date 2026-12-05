@@ -220,14 +220,12 @@ void main() {
     expect(find.text('Products'), findsOneWidget);
     expect(find.text('Search products...'), findsOneWidget);
     expect(find.text('Stored Product Name'), findsOneWidget);
-    expect(find.text('Stored Brand'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.tune));
     await tester.pumpAndSettle();
     expect(find.text('Filters'), findsOneWidget);
     expect(find.text('Linked ingredient'), findsOneWidget);
     expect(find.text('Ingredient category'), findsOneWidget);
-    expect(find.text('Brand'), findsOneWidget);
     expect(find.text('Special conditions'), findsOneWidget);
     expect(find.text('No maintained price'), findsOneWidget);
     expect(find.text('Vegetables'), findsOneWidget);
@@ -251,14 +249,12 @@ void main() {
     expect(find.text('المنتجات'), findsOneWidget);
     expect(find.text('ابحث عن المنتجات...'), findsOneWidget);
     expect(find.text('Stored Product Name'), findsOneWidget);
-    expect(find.text('Stored Brand'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.tune));
     await tester.pumpAndSettle();
     expect(find.text('الفلاتر'), findsOneWidget);
     expect(find.text('المكوّن المرتبط'), findsOneWidget);
     expect(find.text('فئة المكوّن'), findsOneWidget);
-    expect(find.text('العلامة التجارية'), findsOneWidget);
     expect(find.text('شروط خاصة'), findsOneWidget);
     expect(find.text('لا يوجد سعر مُصان'), findsOneWidget);
     expect(find.text('الخضروات'), findsOneWidget);

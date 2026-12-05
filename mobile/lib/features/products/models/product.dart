@@ -1,5 +1,26 @@
 import '../../../shared/models/entity_pending_proposal.dart';
 
+class ProductSpecGroupMember {
+  final int id;
+  final String name;
+  final List<String> barcodes;
+
+  const ProductSpecGroupMember({
+    required this.id,
+    required this.name,
+    this.barcodes = const [],
+  });
+
+  factory ProductSpecGroupMember.fromJson(Map<String, dynamic> json) {
+    return ProductSpecGroupMember(
+      id: json['id'] as int,
+      name: json['name'] as String? ?? '',
+      barcodes: (json['barcodes'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
+    );
+  }
+}
+
 class Product {
   final int id;
   final String name;
@@ -8,6 +29,10 @@ class Product {
   final double? latestPrice;
   final String? unit;
   final String? barcode;
+  final List<String> barcodes;
+  final int? specGroupId;
+  final String? specGroupName;
+  final List<ProductSpecGroupMember> specGroupMembers;
   final String? brand;
   final List<String> aliases;
   final List<String> tags;
@@ -23,6 +48,10 @@ class Product {
     this.latestPrice,
     this.unit,
     this.barcode,
+    this.barcodes = const [],
+    this.specGroupId,
+    this.specGroupName,
+    this.specGroupMembers = const [],
     this.brand,
     this.aliases = const [],
     this.tags = const [],
@@ -40,6 +69,15 @@ class Product {
       latestPrice: (json['latest_price'] as num?)?.toDouble(),
       unit: json['unit'] as String?,
       barcode: json['barcode'] as String?,
+      barcodes: (json['barcodes'] as List?)?.map((e) => e.toString()).toList() ??
+          const [],
+      specGroupId: json['spec_group_id'] as int?,
+      specGroupName: json['spec_group_name'] as String?,
+      specGroupMembers: (json['spec_group_members'] as List?)
+              ?.map((e) => ProductSpecGroupMember.fromJson(
+                  Map<String, dynamic>.from(e as Map)))
+              .toList() ??
+          const [],
       brand: json['brand'] as String?,
       aliases: (json['aliases'] as List?)?.map((e) => e.toString()).toList() ??
           const [],
@@ -73,6 +111,12 @@ class Product {
       unit: unit,
       barcode:
           data.containsKey('barcode') ? data['barcode']?.toString() : barcode,
+      barcodes: barcodes,
+      specGroupId: data.containsKey('spec_group_id')
+          ? data['spec_group_id'] as int?
+          : specGroupId,
+      specGroupName: specGroupName,
+      specGroupMembers: specGroupMembers,
       brand: data.containsKey('brand') ? data['brand']?.toString() : brand,
       aliases: data['aliases'] is List
           ? (data['aliases'] as List).map((e) => e.toString()).toList()

@@ -30,6 +30,9 @@ def _clear_tables(db_session):
         db_session.execute(table.delete())
     db_session.commit()
     yield
+    for table in reversed(Base.metadata.sorted_tables):
+        db_session.execute(table.delete())
+    db_session.commit()
 
 
 @pytest.fixture
@@ -273,6 +276,29 @@ def test_product_imports_full_fields(db_session, make_collection):
     assert p.image_url == "/static/images/tomato.jpg"
     assert p.custom_nutrition_data == {"energy": 50}
     assert p.custom_nutrition_source == "ai_match"
+
+
+def test_product_spec_group_roundtrip(db_session, make_collection):
+    """规格组先导入并映射到商品。"""
+    ing = _seed_ingredient(db_session, name="规格组番茄")
+    coll = make_collection({
+        "ingredients.json": [{"id": 99, "name": "规格组番茄"}],
+        "product_spec_groups.json": [{
+            "id": 7, "name": "规格组番茄", "ingredient_id": 99,
+            "custom_nutrition_data": {"all_nutrients": {"energy": {"value": 20, "unit": "kcal"}}},
+        }],
+        "products.json": [{
+            "id": 1, "name": "番茄 500g", "ingredient_id": 99,
+            "spec_group_id": 7, "spec_group_name": "规格组番茄",
+        }],
+    }, scope="full")
+    ExportImporter(db_session, user_id=1, is_admin=True).import_all(coll)
+    from app.models.product_entity import Product
+    from app.models.product_spec_group import ProductSpecGroup
+    group = db_session.query(ProductSpecGroup).filter(ProductSpecGroup.name == "规格组番茄").first()
+    assert group is not None
+    product = db_session.query(Product).filter(Product.name == "番茄 500g").first()
+    assert product is not None and product.spec_group_id == group.id
 
 
 def test_normal_user_product_custom_nutrition_marked_import(db_session, make_collection):

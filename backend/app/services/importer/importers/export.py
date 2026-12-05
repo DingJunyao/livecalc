@@ -23,6 +23,7 @@ from app.models.nutrition_data import NutritionData
 from app.models.product import ProductRecord
 from app.models.product_barcode import ProductBarcode
 from app.models.product_entity import Product
+from app.models.product_spec_group import ProductSpecGroup
 from app.models.product_ingredient_link import ProductIngredientLink
 from app.models.recipe import Recipe, RecipeIngredient
 from app.models.unit import UnitConversion
@@ -37,6 +38,7 @@ class ReferenceMapping:
         self.ingredients: dict[int, int] = {}
         self.recipes: dict[int, int] = {}
         self.products: dict[int, int] = {}
+        self.spec_groups: dict[int, int] = {}
         self.merchants: dict[int, int] = {}
         self.units: dict[int, int] = {}
         self.categories: dict[int, int] = {}
@@ -83,6 +85,8 @@ class ExportImporter(Importer):
             self._import_nutritions(collection)
             cb("导入原料层级", 0, 0, "正在导入原料层级…")
             self._import_ingredient_hierarchy(collection)
+            cb("导入商品规格组", 0, 0, "正在导入商品规格组…")
+            self._import_product_spec_groups(collection)
             self._import_recipes(collection, cb)
             self._import_products(collection, cb)
             cb("导入商品条码", 0, 0, "正在导入商品条码…")
@@ -512,6 +516,47 @@ class ExportImporter(Importer):
                 cb("导入菜谱", idx, total, f"菜谱 {idx}/{total}")
         self.result.stats["recipes"] = imported
 
+    def _import_product_spec_groups(self, collection):
+        """导入商品规格组（依赖原料映射；先于商品导入）。"""
+        data = self._load_json(collection, "product_spec_groups.json")
+        if not data:
+            return
+        imported = 0
+        for item in data:
+            old_id = item.get("id")
+            old_ing = item.get("ingredient_id")
+            new_ing = self.mapping.ingredients.get(old_ing) if old_ing else None
+            if not new_ing:
+                self.result.warnings.append("规格组缺少关联原料，已跳过")
+                continue
+            name = (item.get("name") or "").strip()
+            if not name:
+                continue
+            existing = self.db.query(ProductSpecGroup).filter(
+                ProductSpecGroup.ingredient_id == new_ing,
+                ProductSpecGroup.name == name,
+                ProductSpecGroup.is_active == True,  # noqa: E712
+            ).first()
+            if existing:
+                if old_id:
+                    self.mapping.spec_groups[old_id] = existing.id
+                continue
+            group = ProductSpecGroup(
+                name=name,
+                ingredient_id=new_ing,
+                custom_nutrition_data=item.get("custom_nutrition_data"),
+                custom_nutrition_source=item.get("custom_nutrition_source"),
+                is_active=True,
+                created_by=self.user_id,
+                updated_by=self.user_id,
+            )
+            self.db.add(group)
+            self.db.flush()
+            if old_id:
+                self.mapping.spec_groups[old_id] = group.id
+            imported += 1
+        self.result.stats["product_spec_groups"] = imported
+
     def _import_products(self, collection, cb=None):
         cb = cb or (lambda *a, **k: None)
         data = self._load_json(collection, "products.json")
@@ -543,6 +588,10 @@ class ExportImporter(Importer):
                     f"商品「{name}」缺少关联原料，已跳过"
                 )
                 continue
+            # 旧包可能仍带 brand：名称里没有品牌时折叠进名称，随后忽略品牌字段
+            raw_brand = (item.get("brand") or "").strip()
+            if raw_brand and raw_brand not in name:
+                name = f"{raw_brand} {name}"[:200]
             existing = self.db.query(Product).filter(
                 Product.name == name,
                 Product.is_active == True,
@@ -557,11 +606,31 @@ class ExportImporter(Importer):
             # 包里若是字符串直接用，若是 list 则序列化，避免 list 绑 String 列崩
             raw_tags = item.get("tags", [])
             tags_val = raw_tags if isinstance(raw_tags, str) else serialize_tags(raw_tags)
+            old_group_id = item.get("spec_group_id")
+            new_group_id = self.mapping.spec_groups.get(old_group_id) if old_group_id else None
+            group_name = (item.get("spec_group_name") or "").strip()
+            if new_group_id is None and group_name:
+                group = self.db.query(ProductSpecGroup).filter(
+                    ProductSpecGroup.ingredient_id == ing_id,
+                    ProductSpecGroup.name == group_name,
+                    ProductSpecGroup.is_active == True,  # noqa: E712
+                ).first()
+                if group is None:
+                    group = ProductSpecGroup(
+                        name=group_name,
+                        ingredient_id=ing_id,
+                        is_active=True,
+                        created_by=self.user_id,
+                        updated_by=self.user_id,
+                    )
+                    self.db.add(group)
+                    self.db.flush()
+                new_group_id = group.id
             product = Product(
                 name=name,
                 ingredient_id=ing_id,
-                brand=item.get("brand"),
-                barcode=item.get("barcode"),
+                spec_group_id=new_group_id,
+                barcode=None,
                 image_url=self._restore_single_image_path(item.get("image_url")),
                 aliases=item.get("aliases", []),
                 tags=tags_val,
@@ -577,6 +646,19 @@ class ExportImporter(Importer):
             )
             self.db.add(product)
             self.db.flush()
+            # 旧包只在 products.json 里带单个 barcode：补一条主条码（新包另有 product_barcodes.json）
+            legacy_barcode = (item.get("barcode") or "").strip()
+            if legacy_barcode and self.is_admin:
+                from app.services import product_barcode_service as barcode_svc
+                try:
+                    barcode_svc.add_barcode(
+                        self.db, product, legacy_barcode,
+                        is_primary=True, user_id=self.user_id,
+                    )
+                except Exception:
+                    self.result.warnings.append(
+                        f"商品「{name}」条码 {legacy_barcode} 已存在，已跳过"
+                    )
             imported += 1
             old_id = item.get("id")
             if old_id:
@@ -1050,6 +1132,8 @@ class ExportImporter(Importer):
         if not image_path:
             return None
         if image_path.startswith(("http://", "https://")):
+            return image_path
+        if image_path.startswith("/static/"):
             return image_path
         return "/static/" + image_path
 

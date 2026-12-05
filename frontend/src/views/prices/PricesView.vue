@@ -378,7 +378,6 @@
         <v-card-text>
           <div class="text-body-2">{{ t('prices.barcode') }}：{{ createProductData.barcode }}</div>
           <div v-if="createProductData.name" class="text-body-2">{{ t('prices.name') }}：{{ createProductData.name }}</div>
-          <div v-if="createProductData.brand" class="text-body-2">{{ t('prices.brand') }}：{{ createProductData.brand }}</div>
         </v-card-text>
         <v-card-actions>
           <v-spacer />
@@ -478,7 +477,7 @@ const error = ref<string | null>(null)
 const scannerOpen = ref(false)
 const barcodeLookupLoading = ref(false)
 const createProductDialog = ref(false)
-const createProductData = ref({ barcode: '', name: '', brand: '' })
+const createProductData = ref({ barcode: '', name: '' })
 
 async function handleScannedBarcode(code: string) {
   barcodeLookupLoading.value = true
@@ -492,10 +491,11 @@ async function handleScannedBarcode(code: string) {
       return
     }
     if (result.found) {
+      const brand = (result.product.brand || '').trim()
+      const name = (result.product.name || '').trim()
       createProductData.value = {
         barcode: code,
-        name: result.product.name || '',
-        brand: result.product.brand || '',
+        name: brand && name && !name.includes(brand) ? `${brand} ${name}` : name,
       }
       createProductDialog.value = true
     } else if (result.has_enabled_providers) {
@@ -513,7 +513,6 @@ function goCreateProduct() {
   const prefill = {
     barcode: createProductData.value.barcode,
     name: createProductData.value.name,
-    brand: createProductData.value.brand,
   }
   sessionStorage.setItem('barcode-new-product', JSON.stringify(prefill))
   closeDialog()
@@ -524,7 +523,7 @@ function goCreateProduct() {
 function goCreateProductByName() {
   const name = normalizeProductSearch(productSearch.value)
   if (!name) return
-  const prefill = { barcode: '', name, brand: '' }
+  const prefill = { barcode: '', name }
   sessionStorage.setItem('barcode-new-product', JSON.stringify(prefill))
   closeDialog()
   router.push({ path: '/data/products', query: { ...prefill, returnTo: '/prices' } })

@@ -520,10 +520,11 @@ class NutritionCalculator:
         if unit is None:
             unit = "g"
 
-        # 获取商品的自定义营养数据（如果有）
+        # 获取商品的有效营养覆盖：商品独立营养 > 规格组共享营养
         # SQLite JSON 列可能返回字符串，需要反序列化
         import json as _json
-        custom_data = getattr(product, 'custom_nutrition_data', None)
+        from app.services.product_nutrition_resolver import resolve_product_own_nutrition
+        custom_data, _nutrition_source = resolve_product_own_nutrition(product)
         if isinstance(custom_data, str):
             try:
                 custom_data = _json.loads(custom_data)
@@ -960,8 +961,9 @@ class NutritionCalculator:
 
         owned = own_keys if own_keys is not None else set()
         acc: dict = {}
+        from app.services.product_nutrition_resolver import resolve_product_own_nutrition
         for product in products:
-            raw = getattr(product, 'custom_nutrition_data', None)
+            raw, _nutrition_source = resolve_product_own_nutrition(product)
             if isinstance(raw, str):
                 try:
                     raw = _json.loads(raw)

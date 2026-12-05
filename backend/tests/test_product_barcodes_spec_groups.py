@@ -1,0 +1,226 @@
+"""多条码 + 商品规格组 + 相似商品 的接口回归。"""
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models.nutrition import Ingredient
+from app.models.product_barcode import ProductBarcode
+from app.models.product_entity import Product
+from app.models.product_spec_group import ProductSpecGroup
+from app.models.product import ProductRecord
+from app.models.unit import Unit
+from app.services.proposals.bootstrap import register_all
+
+client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _setup():
+    register_all()
+
+
+@pytest.fixture()
+def seed(db_session, as_admin):
+    ing = Ingredient(name="条码规格组测试原料", is_active=True)
+    db_session.add(ing)
+    db_session.flush()
+    product = Product(name="测试酱油 500mL", ingredient_id=ing.id, is_active=True)
+    db_session.add(product)
+    db_session.commit()
+    yield ing, product
+    product_ids = [row.id for row in db_session.query(Product).filter(Product.ingredient_id == ing.id).all()]
+    if product_ids:
+        db_session.query(ProductRecord).filter(
+            ProductRecord.product_id.in_(product_ids)
+        ).delete(synchronize_session=False)
+        db_session.query(ProductBarcode).filter(
+            ProductBarcode.product_id.in_(product_ids)
+        ).delete(synchronize_session=False)
+    db_session.query(ProductSpecGroup).filter(ProductSpecGroup.ingredient_id == ing.id).delete()
+    db_session.query(Product).filter(Product.ingredient_id == ing.id).delete()
+    db_session.query(Unit).filter(Unit.name == "比较测试克").delete()
+    db_session.query(Ingredient).filter(Ingredient.id == ing.id).delete()
+    db_session.commit()
+
+
+def test_add_multiple_barcodes_and_list(seed):
+    ing, product = seed
+    r1 = client.post(
+        f"/api/v1/products/entity/{product.id}/barcodes",
+        json={"barcode": "6900000000001", "barcode_type": "gtin"},
+    )
+    assert r1.status_code == 200, r1.text
+    r2 = client.post(
+        f"/api/v1/products/entity/{product.id}/barcodes",
+        json={"barcode": "6900000000002", "barcode_type": "internal"},
+    )
+    assert r2.status_code == 200, r2.text
+
+    detail = client.get(f"/api/v1/products/entity/{product.id}")
+    assert detail.status_code == 200, detail.text
+    body = detail.json()
+    assert "6900000000001" in body["barcodes"]
+    assert "6900000000002" in body["barcodes"]
+    assert body["barcode"] in body["barcodes"]
+
+
+def test_duplicate_barcode_rejected_then_reactivated_after_delete(seed):
+    ing, product = seed
+    client.post(f"/api/v1/products/entity/{product.id}/barcodes", json={"barcode": "6900000000010"})
+    dup = client.post(f"/api/v1/products/entity/{product.id}/barcodes", json={"barcode": "6900000000010"})
+    assert dup.status_code == 400
+
+    rows = client.get(f"/api/v1/products/entity/{product.id}/barcodes").json()
+    row = next(item for item in rows if item["barcode"] == "6900000000010")
+    assert client.delete(f"/api/v1/products/entity/barcodes/{row['id']}").status_code == 200
+    again = client.post(f"/api/v1/products/entity/{product.id}/barcodes", json={"barcode": "6900000000010"})
+    assert again.status_code == 200, again.text
+
+
+def test_create_product_with_spec_group_and_nutrition_precedence(seed):
+    ing, product = seed
+    group = client.post(
+        "/api/v1/product-spec-groups",
+        json={"name": "测试酱油", "ingredient_id": ing.id, "initial_product_id": product.id},
+    )
+    assert group.status_code == 200, group.text
+    group_id = group.json()["id"]
+
+    listing = client.get("/api/v1/product-spec-groups", params={"ingredient_id": ing.id})
+    assert listing.status_code == 200, listing.text
+    listed = listing.json()
+    assert any(item["id"] == group_id and item["member_count"] == 1 and item["members"] for item in listed)
+
+    # 组共享营养
+    shared = {
+        "all_nutrients": {
+            "energy": {"value": 88, "unit": "kcal"},
+            "protein": {"value": 5.5, "unit": "g"},
+        }
+    }
+    resp = client.put(
+        f"/api/v1/product-spec-groups/{group_id}/nutrition",
+        json={"custom_nutrition_data": shared},
+    )
+    assert resp.status_code == 200, resp.text
+
+    nutrition = client.get(f"/api/v1/products/entity/{product.id}/nutrition").json()
+    assert nutrition["source"] == "spec_group"
+    assert nutrition["spec_group_name"] == "测试酱油"
+    assert nutrition["nutrition"]["all_nutrients"]["energy"]["value"] == 88
+
+
+def test_similar_products_matches_barcode_and_name(seed):
+    ing, product = seed
+    client.post(f"/api/v1/products/entity/{product.id}/barcodes", json={"barcode": "6900000000020"})
+
+    by_code = client.get("/api/v1/products/similar", params={"barcode": "6900000000020"}).json()
+    assert by_code and by_code[0]["id"] == product.id
+
+    by_name = client.get(
+        "/api/v1/products/similar",
+        params={"name": "测试酱油 1L", "ingredient_id": ing.id},
+    ).json()
+    assert any(item["id"] == product.id for item in by_name)
+
+def test_create_group_from_product_and_dissolve_restores_nutrition(seed, db_session):
+    ing, product = seed
+    product.custom_nutrition_data = {
+        "all_nutrients": {"energy": {"value": 100, "unit": "kcal"}},
+        "core_nutrients": {"energy": {"value": 100, "unit": "kcal"}},
+    }
+    product.custom_nutrition_source = "custom"
+    db_session.commit()
+
+    created = client.post(
+        "/api/v1/product-spec-groups",
+        json={"initial_product_id": product.id},
+    )
+    assert created.status_code == 200, created.text
+    group = created.json()
+    assert group["name"] == product.name
+    assert group["custom_nutrition_data"]["all_nutrients"]["energy"]["value"] == 100
+
+    db_session.expire_all()
+    p = db_session.query(Product).get(product.id)
+    assert p.spec_group_id == group["id"]
+    assert p.custom_nutrition_data is None
+    assert p.pre_group_custom_nutrition_data is not None
+
+    detail = client.get(f"/api/v1/products/entity/{product.id}").json()
+    assert detail["spec_group_name"] == group["name"]
+    assert [m["id"] for m in detail["spec_group_members"]] == [product.id]
+
+    deleted = client.delete(f"/api/v1/product-spec-groups/{group['id']}")
+    assert deleted.status_code == 200, deleted.text
+    db_session.expire_all()
+    p = db_session.query(Product).get(product.id)
+    assert p.spec_group_id is None
+    assert p.custom_nutrition_data["all_nutrients"]["energy"]["value"] == 100
+
+
+def test_spec_group_value_comparison_marks_best(seed, db_session):
+    ing, product = seed
+    gram = Unit(name="比较测试克", abbreviation="gtest", unit_type="mass", si_factor=1)
+    db_session.add(gram)
+    db_session.flush()
+
+    second = Product(name="测试酱油 1L", ingredient_id=ing.id, is_active=True)
+    db_session.add(second)
+    db_session.flush()
+    group = client.post(
+        "/api/v1/product-spec-groups",
+        json={"name": "测试酱油组", "ingredient_id": ing.id, "initial_product_id": product.id},
+    ).json()
+    client.put(f"/api/v1/products/entity/{second.id}", json={"spec_group_id": group["id"]})
+
+    db_session.add_all([
+        ProductRecord(
+            user_id=1, product_id=product.id, product_name=product.name,
+            price=8, original_quantity=500, original_unit_id=gram.id,
+            standard_quantity=500, standard_unit_id=gram.id, is_active=True,
+        ),
+        ProductRecord(
+            user_id=1, product_id=second.id, product_name=second.name,
+            price=20, original_quantity=1000, original_unit_id=gram.id,
+            standard_quantity=1000, standard_unit_id=gram.id, is_active=True,
+        ),
+    ])
+    db_session.commit()
+
+    resp = client.get(f"/api/v1/product-spec-groups/{group['id']}/value-comparison")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["best_product_id"] == product.id
+    best = next(row for row in data["members"] if row["product_id"] == product.id)
+    assert best["unit_price"] == 16.0
+    assert best["unit_label"] == "元/kg"
+
+def test_product_merge_moves_barcodes(seed, db_session):
+    ing, source = seed
+    target = Product(name="测试酱油 1L（目标）", ingredient_id=ing.id, is_active=True)
+    db_session.add(target)
+    db_session.commit()
+
+    client.post(f"/api/v1/products/entity/{source.id}/barcodes", json={"barcode": "6900000000301"})
+    client.post(f"/api/v1/products/entity/{target.id}/barcodes", json={"barcode": "6900000000302"})
+
+    merged = client.post(f"/api/v1/products/entity/{source.id}/merge-into/{target.id}")
+    assert merged.status_code == 200, merged.text
+
+    detail = client.get(f"/api/v1/products/entity/{target.id}").json()
+    assert "6900000000301" in detail["barcodes"]
+    assert "6900000000302" in detail["barcodes"]
+    db_session.expire_all()
+    assert db_session.query(Product).get(source.id).is_active is False
+
+def test_update_spec_group_name(seed):
+    ing, product = seed
+    group = client.post(
+        "/api/v1/product-spec-groups",
+        json={"name": "旧组名", "ingredient_id": ing.id, "initial_product_id": product.id},
+    ).json()
+    resp = client.put(f"/api/v1/product-spec-groups/{group['id']}", json={"name": "新组名"})
+    assert resp.status_code == 200, resp.text
+    listed = client.get("/api/v1/product-spec-groups", params={"ingredient_id": ing.id}).json()
+    assert any(item["id"] == group["id"] and item["name"] == "新组名" for item in listed)

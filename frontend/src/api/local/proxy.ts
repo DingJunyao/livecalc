@@ -149,6 +149,7 @@ import * as auth from './handlers/auth'
 import * as units from './handlers/units'
 import * as links from './handlers/links'
 import * as products from './handlers/products'
+import * as specGroups from './handlers/specGroups'
 import * as ingredients from './handlers/ingredients'
 import * as merchants from './handlers/merchants'
 import * as favorites from './handlers/favorites'
@@ -209,8 +210,15 @@ addRoute('/products/entity', { get: products.listEntity, post: products.createEn
 addRoute('/products/entity/barcode/:barcode', { get: products.lookupBarcode })
 addRoute('/products/entity/:id', { get: products.getEntity, put: products.updateEntity, delete: products.deleteEntity })
 addRoute('/products/entity/:id/barcodes', { get: products.listBarcodes, post: products.addBarcode })
+addRoute('/products/entity/barcodes/:barcodeId', { put: products.updateBarcode, delete: products.deleteBarcode })
 addRoute('/products/entity/:id/latest-price', { get: products.getLatestPrice })
 addRoute('/products/autocomplete', { get: products.autocomplete })
+addRoute('/products/similar', { get: specGroups.similarProducts })
+
+// ---- Product spec groups（商品规格组）----
+addRoute('/product-spec-groups', { get: specGroups.listSpecGroups, post: specGroups.createSpecGroup })
+addRoute('/product-spec-groups/:groupId/nutrition', { get: specGroups.getSpecGroupNutrition, put: specGroups.updateSpecGroupNutrition })
+addRoute('/product-spec-groups/:groupId', { get: specGroups.getSpecGroup, put: specGroups.updateSpecGroup, delete: specGroups.deleteSpecGroup })
 addRoute('/products', { get: products.listRecords, post: products.createRecord })
 addRoute('/products/:id', { put: products.updateRecord, delete: products.deleteRecord })
 addRoute('/products/:id/my-weight', { get: products.getWeight, put: products.setWeight, delete: products.deleteWeight })

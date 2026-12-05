@@ -85,20 +85,38 @@
         <v-card-text>
           <!-- 展示模式 -->
           <v-list v-if="!editingBasicInfo" density="compact">
-            <v-list-item v-if="overlaidBrand">
+            <v-list-item v-if="product?.spec_group_name">
               <template #prepend>
-                <v-icon size="small" color="medium-emphasis">mdi-tag-outline</v-icon>
+                <v-icon size="small" color="medium-emphasis">mdi-package-variant</v-icon>
               </template>
-              <v-list-item-title>{{ t('products.brand') }}</v-list-item-title>
-              <v-list-item-subtitle>{{ overlaidBrand }}</v-list-item-subtitle>
+              <v-list-item-title>{{ t('products.specGroup') }}</v-list-item-title>
+              <v-list-item-subtitle>
+                <div class="d-flex flex-wrap align-center ga-1">
+                  <span class="font-weight-medium">{{ product.spec_group_name }}</span>
+                  <v-chip
+                    v-for="member in product.spec_group_members || []"
+                    :key="member.id"
+                    size="x-small"
+                    link
+                    :color="member.id === product.id ? 'primary' : undefined"
+                    :to="`/data/products/${member.id}`"
+                  >
+                    {{ member.name }}
+                  </v-chip>
+                </div>
+              </v-list-item-subtitle>
             </v-list-item>
 
-            <v-list-item v-if="overlaidBarcode">
+            <v-list-item v-if="overlaidBarcodes.length">
               <template #prepend>
                 <v-icon size="small" color="medium-emphasis">mdi-barcode</v-icon>
               </template>
               <v-list-item-title>{{ t('products.barcode') }}</v-list-item-title>
-              <v-list-item-subtitle class="font-family-monospace">{{ overlaidBarcode }}</v-list-item-subtitle>
+              <v-list-item-subtitle class="d-flex flex-wrap ga-1 font-family-monospace">
+                <v-chip v-for="(code, index) in overlaidBarcodes" :key="code" size="small" :color="index === 0 ? 'primary' : undefined" variant="tonal">
+                  {{ code }}
+                </v-chip>
+              </v-list-item-subtitle>
             </v-list-item>
 
             <v-list-item v-if="overlaidIngredientName" @click="goToIngredient" class="cursor-pointer">
@@ -193,20 +211,23 @@
                 </v-list-item>
               </template>
             </v-autocomplete>
-            <v-text-field
-              v-model="basicEditForm.brand"
-              :label="t('products.brand')"
+            <v-select
+              v-model="basicEditForm.spec_group_id"
+              :items="specGroupOptions"
+              item-title="name"
+              item-value="id"
+              :label="t('products.specGroup')"
+              :no-data-text="t('products.specGroupNoData')"
               variant="outlined"
               density="compact"
+              clearable
               class="mb-3"
             />
-            <BarcodeField
-              v-model="basicEditForm.barcode"
-              :label="t('products.barcode')"
-              density="compact"
-              class="mb-3"
+            <ProductBarcodesEditor
+              v-model="basicEditForm.barcodes"
               :loading="barcodeLookupLoading"
-              @barcode="handleBarcodeLookup"
+              class="mb-3"
+              @added="handleBarcodeLookup"
             />
             <v-combobox
               v-model="basicEditForm.tags"
@@ -720,6 +741,15 @@
         <v-card-title class="d-flex align-center pb-2">
           <v-icon start color="success">mdi-food-apple-outline</v-icon>
           {{ t('products.nutrition') }}
+          <v-chip
+            v-if="product?.spec_group_id"
+            size="x-small"
+            color="primary"
+            variant="tonal"
+            class="ms-2"
+          >
+            {{ t('products.specGroupSharedNutrition', { name: product.spec_group_name }) }}
+          </v-chip>
           <span class="text-caption text-medium-emphasis ms-2">{{ nutritionBasisLabel }}</span>
           <v-spacer />
           <template v-if="!editingNutrition">
@@ -873,6 +903,15 @@
         <v-card-title class="d-flex align-center pb-2">
           <v-icon start color="success">mdi-food-apple-outline</v-icon>
           {{ t('products.nutrition') }}
+          <v-chip
+            v-if="product?.spec_group_id"
+            size="x-small"
+            color="primary"
+            variant="tonal"
+            class="ms-2"
+          >
+            {{ t('products.specGroupSharedNutrition', { name: product.spec_group_name }) }}
+          </v-chip>
           <span class="text-caption text-medium-emphasis ms-2">{{ nutritionBasisLabel }}</span>
           <v-spacer />
           <v-btn
@@ -1410,7 +1449,7 @@
                 <div class="d-flex align-center ga-2 py-1">
                   <v-icon size="small">mdi-package-variant-closed</v-icon>
                   <span>{{ sibling.name }}</span>
-                  <span v-if="sibling.brand" class="text-caption text-medium-emphasis">({{ sibling.brand }})</span>
+                  <span v-if="sibling.spec_group_name" class="text-caption text-medium-emphasis">({{ sibling.spec_group_name }})</span>
                   <span v-if="sibling.latest_price" class="text-caption text-medium-emphasis">
                     — {{ formatMoney(Number(sibling.latest_price), userCurrency) }}{{ sibling.latest_price_unit ? ' / ' + sibling.latest_price_unit : '' }}
                   </span>
@@ -1472,7 +1511,7 @@ import { getErrorMessage } from '@/utils/errorHandler'
 import { useFavorites } from '@/composables/useFavorites'
 import { usePriceProductAutocomplete } from '@/composables/usePriceProductAutocomplete'
 import FavoriteButton from '@/components/common/FavoriteButton.vue'
-import BarcodeField from '@/components/common/BarcodeField.vue'
+import ProductBarcodesEditor from '@/components/products/ProductBarcodesEditor.vue'
 import { lookupBarcode } from '@/utils/barcodeLookup'
 import NutritionBasisField from '@/components/nutrition/NutritionBasisField.vue'
 import { buildWeightedAsOfDailySeries, shouldLoadFullPriceHistory, toLocalDayKey, type AsOfPricePoint } from '@/utils/priceAsOf'
@@ -1536,8 +1575,11 @@ const { t } = useI18n()
 interface Product {
   id: number
   name: string
-  brand?: string
   barcode?: string
+  barcodes?: string[]
+  spec_group_id?: number | null
+  spec_group_name?: string | null
+  spec_group_members?: { id: number; name: string; barcodes?: string[] }[]
   image_url?: string
   ingredient_id?: number
   ingredient_name?: string
@@ -1679,18 +1721,14 @@ const overlaidProductName = computed(() => {
   return product.value?.name || ''
 })
 
-const overlaidBrand = computed(() => {
-  if (pendingProposal.value?.action === 'update' && pendingProposal.value?.payload?.brand !== undefined) {
-    return pendingProposal.value.payload.brand
-  }
-  return product.value?.brand
-})
-
-const overlaidBarcode = computed(() => {
-  if (pendingProposal.value?.action === 'update' && pendingProposal.value?.payload?.barcode !== undefined) {
-    return pendingProposal.value.payload.barcode
-  }
-  return product.value?.barcode
+const overlaidBarcodes = computed(() => {
+  const codes = [...(product.value?.barcodes || [])]
+  const pendingCode = pendingProposal.value?.action === 'update'
+    ? pendingProposal.value?.payload?.barcode
+    : null
+  if (pendingCode === null) return codes
+  const rest = codes.filter(code => code !== pendingCode)
+  return pendingCode ? [pendingCode, ...rest] : rest
 })
 
 const overlaidAliases = computed(() => {
@@ -1767,8 +1805,8 @@ const pendingItemLabels: Record<string, string> = {
 
 const productPendingFieldLabels: Record<string, string> = {
   name: t('products.name'),
-  brand: t('products.brand'),
   barcode: t('products.barcode'),
+  spec_group_id: t('products.specGroup'),
   ingredient_id: t('products.linkedIngredient'),
   tags: t('products.tags'),
   aliases: t('products.aliases'),
@@ -1814,7 +1852,7 @@ const splitRenameMessage = ref('')
 interface SiblingProduct {
   id: number
   name: string
-  brand?: string
+  spec_group_name?: string
   latest_price?: number | string
   latest_price_unit?: string
 }
@@ -1828,8 +1866,8 @@ const merging = ref(false)
 const editingBasicInfo = ref(false)
 const basicEditForm = ref({
   name: '',
-  brand: '',
-  barcode: '',
+  barcodes: [] as string[],
+  spec_group_id: null as number | null,
   ingredient_id: null as number | null,
   tags: [] as string[],
   aliases: [] as string[],
@@ -1839,18 +1877,33 @@ const basicEditForm = ref({
   globalWeightReadOnly: 50 as number, // 详情态展示用
 })
 const barcodeLookupLoading = ref(false)
+const specGroupOptions = ref<{ id: number; name: string }[]>([])
+
+async function loadSpecGroups() {
+  const ingredientId = basicEditForm.value.ingredient_id
+  if (!ingredientId) {
+    specGroupOptions.value = []
+    return
+  }
+  try {
+    const rows = await api.get('/product-spec-groups', { params: { ingredient_id: ingredientId } })
+    specGroupOptions.value = (rows || []).map((row: any) => ({ id: row.id, name: row.name }))
+  } catch {
+    specGroupOptions.value = []
+  }
+}
 
 async function handleBarcodeLookup(code: string) {
-  basicEditForm.value.barcode = code.trim()
+  const barcode = (code || '').trim()
+  if (!barcode) return
   barcodeLookupLoading.value = true
   try {
-    const result = await lookupBarcode(basicEditForm.value.barcode)
+    const result = await lookupBarcode(barcode)
     if (result.found) {
       if (!basicEditForm.value.name.trim()) {
-        basicEditForm.value.name = result.product.name || ''
-      }
-      if (!basicEditForm.value.brand.trim()) {
-        basicEditForm.value.brand = result.product.brand || ''
+        const brand = (result.product.brand || '').trim()
+        const name = (result.product.name || '').trim()
+        basicEditForm.value.name = brand && name && !name.includes(brand) ? `${brand} ${name}` : name
       }
       showMessage(t('products.barcodeFilled'), 'success')
     } else {
@@ -3428,6 +3481,7 @@ watch(ingredientSearch, (newVal) => {
 // 监听选中的原料对象，同步 ingredient_id 到表单
 watch(selectedIngredient, (newIngredient) => {
   basicEditForm.value.ingredient_id = newIngredient?.id || null
+  loadSpecGroups()
 }, { immediate: true })
 
 // === 基本信息内联编辑 ===
@@ -3435,8 +3489,8 @@ const startEditBasicInfo = () => {
   if (!product.value) return
   basicEditForm.value = {
     name: product.value.name || '',
-    brand: product.value.brand || '',
-    barcode: product.value.barcode || '',
+    barcodes: [...(product.value.barcodes || [])],
+    spec_group_id: product.value.spec_group_id ?? null,
     ingredient_id: product.value.ingredient_id || null,
     tags: [...(product.value.tags || [])],
     aliases: [...(product.value.aliases || [])],
@@ -3502,17 +3556,35 @@ const saveBasicInfo = async () => {
   try {
     const payload: any = {
       name: basicEditForm.value.name,
-      brand: basicEditForm.value.brand || null,
-      barcode: basicEditForm.value.barcode || null,
       ingredient_id: basicEditForm.value.ingredient_id,
       tags: basicEditForm.value.tags,
       aliases: basicEditForm.value.aliases,
+      spec_group_id: basicEditForm.value.spec_group_id ?? null,
     }
+    const previousBarcodes = [...(product.value?.barcodes || [])]
     // 全局 price_weight 仅管理员可改（后端也会剔除普通用户的）
     if (userStore.user?.is_admin) {
       payload.price_weight = basicEditForm.value.priceWeight
     }
     const response = await api.put(`/products/entity/${productId.value}`, payload)
+    // 条码是子资源：新增直接生效，删除普通用户走审核
+    const nextBarcodes = [...basicEditForm.value.barcodes]
+    for (const code of nextBarcodes) {
+      if (!previousBarcodes.includes(code)) {
+        await api.post(`/products/entity/${productId.value}/barcodes`, {
+          barcode: code,
+          barcode_type: 'internal',
+          is_primary: false,
+        })
+      }
+    }
+    for (const code of previousBarcodes) {
+      if (!nextBarcodes.includes(code)) {
+        const rows: any[] = await api.get(`/products/entity/${productId.value}/barcodes`)
+        const row = (rows || []).find((item: any) => item.barcode === code)
+        if (row) await api.delete(`/products/entity/barcodes/${row.id}`)
+      }
+    }
     // 换绑了关联原料且变更已落地（管理员直写）→ 商品自定义单位里引用旧原料单位的行
     // 会失效：先按名字改指向同名单位（新原料同名优先，其次全局同名），实在没有才移除。
     // 普通用户的换绑走待审（可能被驳回），此时不动数据。
@@ -3705,6 +3777,8 @@ const addEmptyNutrientRow = () => {
 const saveNutritionEdit = async () => {
   savingNutrition.value = true
   try {
+    const groupId = product.value?.spec_group_id
+    const useSharedGroup = !!groupId && !nutritionData.value?.has_product_override
     const nutrients: { name: string; value: number; unit: string; key?: string }[] = []
 
     for (const entry of nutritionEditItems.value) {
@@ -3728,7 +3802,37 @@ const saveNutritionEdit = async () => {
       }
       // 商品允许删除全部覆盖数据，回退到继承原料的营养成分
       // 共享数据分流：管理员直写 / 普通用户补空自动通过 / 普通用户有数据→manual 待审
-      const res = await api.put(`/products/entity/${productId.value}/nutrition`, null)
+      const res = useSharedGroup
+        ? await api.put(`/product-spec-groups/${groupId}/nutrition`, { custom_nutrition_data: null })
+        : await api.put(`/products/entity/${productId.value}/nutrition`, null)
+      const isPending = res?.status === 'pending' || !!res?.proposal_id
+      if (isPending) {
+        // 普通用户有数据→manual 待审：营养未落地，无需刷新
+        editingNutrition.value = false
+        showMessage(t('products.proposalSubmitted'), 'info')
+      } else {
+        // 管理员直写 或 普通用户补空自动通过：营养已落地，刷新展示
+        editingNutrition.value = false
+        await loadNutritionData()
+        showMessage(t('products.nutritionSaved'), 'success')
+      }
+    } else if (useSharedGroup) {
+      const allNutrients: Record<string, any> = {}
+      for (const n of nutrients) {
+        allNutrients[n.key || n.name] = { value: n.value, unit: n.unit }
+      }
+      const res = await api.put(`/product-spec-groups/${groupId}/nutrition`, {
+        custom_nutrition_data: {
+          all_nutrients: allNutrients,
+          core_nutrients: allNutrients,
+          reference_amount: normalizeBasisAmount(nutritionBasis.value.amount),
+          reference_unit: normalizeBasisUnit(nutritionBasis.value.unit),
+        },
+      })
+
+      // 共享数据分流：管理员直写 / 普通用户补空自动通过（applied，营养已变）/
+      // 普通用户有数据→manual 待审（status=pending，营养未变）。
+      // 按后端返回 message 区分提示，避免普通用户待审时误报「已保存」。
       const isPending = res?.status === 'pending' || !!res?.proposal_id
       if (isPending) {
         // 普通用户有数据→manual 待审：营养未落地，无需刷新
@@ -3747,17 +3851,11 @@ const saveNutritionEdit = async () => {
         nutrients,
         source: 'custom',
       })
-
-      // 共享数据分流：管理员直写 / 普通用户补空自动通过（applied，营养已变）/
-      // 普通用户有数据→manual 待审（status=pending，营养未变）。
-      // 按后端返回 message 区分提示，避免普通用户待审时误报「已保存」。
       const isPending = res?.status === 'pending' || !!res?.proposal_id
       if (isPending) {
-        // 普通用户有数据→manual 待审：营养未落地，无需刷新
         editingNutrition.value = false
         showMessage(t('products.proposalSubmitted'), 'info')
       } else {
-        // 管理员直写 或 普通用户补空自动通过：营养已落地，刷新展示
         editingNutrition.value = false
         await loadNutritionData()
         showMessage(t('products.nutritionSaved'), 'success')

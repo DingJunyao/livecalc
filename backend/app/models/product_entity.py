@@ -14,6 +14,12 @@ class Product(Base, AuditMixin):
     barcode = Column(String(50), unique=True)
     image_url = Column(String(500))
     ingredient_id = Column(Integer, ForeignKey("ingredients.id"), nullable=False, index=True)
+    spec_group_id = Column(
+        Integer,
+        ForeignKey("product_spec_groups.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     tags = Column(String(500))  # JSON 字符串存储标签列表
     aliases = Column(JSON)  # 别名列表，如 ["番茄", "西红柿"]
 
@@ -22,11 +28,16 @@ class Product(Base, AuditMixin):
     custom_nutrition_data = Column(JSON, nullable=True)
     custom_nutrition_source = Column(String(50), default="custom")  # custom, ai_match
 
+    # 加入规格组前的商品自身营养快照：解散/退出组时优先恢复；为空则派发组营养
+    pre_group_custom_nutrition_data = Column(JSON, nullable=True)
+    pre_group_custom_nutrition_source = Column(String(50), nullable=True)
+
     # 价格权重 0-100，参与原料加权平均（默认 50 等权）；仅管理员可改
     price_weight = Column(Integer, nullable=False, default=50)
 
     # 关系
     ingredient = relationship("Ingredient", back_populates="products")
+    spec_group = relationship("ProductSpecGroup", back_populates="products")
     price_records = relationship("ProductRecord", back_populates="product")
     barcodes = relationship("ProductBarcode", back_populates="product", cascade="all, delete-orphan", lazy="dynamic")
 

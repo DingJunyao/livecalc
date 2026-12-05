@@ -273,6 +273,10 @@ const visibleMerchantSeries = computed(() => {
 // 切到按商家模式 / 商家集合变化时：默认勾选「记录数最多」的前 3 家（避免全画太乱）。
 // 注意：时间区间切换会让父页面累积加载记录、序列引用变化，但商家 id 集合不变
 // → 此时保留用户已勾选的商家（仅剔除已不存在的 id），不能重置回默认。
+// immediate：对比页（CompareView）在 summary 到位后才挂载本组件，挂载时
+// comparisonSeries 已就位且 viewMode='merchant'（defaultViewMode）——若不
+// immediate，watcher 永远不触发 → selectedMerchantIds 恒为空 → 图表一直空态，
+// 必须手动切一次「综合/按地区」或时间区间才出现（实测 bug）。
 const merchantIdsSignature = (list: MerchantSeries[]): string =>
   list.map((s) => String(s.merchantId)).sort().join(',')
 
@@ -300,7 +304,7 @@ watch([viewMode, () => props.comparisonSeries], ([mode]) => {
     .map((s) => ({ id: s.merchantId, count: s.data.reduce((acc, d) => acc + (d.count ?? 1), 0) }))
     .sort((a, b) => b.count - a.count)
   selectedMerchantIds.value = ranked.slice(0, 3).map((r) => r.id)
-})
+}, { deep: true, immediate: true })
 
 const chartTitle = computed(() => props.title ?? t('charts.priceTrend'))
 const emptyMessage = computed(() => props.emptyText ?? t('charts.noData'))

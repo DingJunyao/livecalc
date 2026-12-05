@@ -503,10 +503,10 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    // 只改品牌，名字保持原样
+    // 只改条码，名字保持原样
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Brand'),
-      '新品牌',
+      find.widgetWithText(TextFormField, 'Barcode'),
+      '6901234567890',
     );
     await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));

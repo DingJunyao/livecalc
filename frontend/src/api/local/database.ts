@@ -93,7 +93,12 @@ interface LocalDB extends DBSchema {
   'product_barcodes': {
     key: number
     value: any
-    indexes: { 'by_product_id': number; 'by_code': string }
+    indexes: { 'by_product_id': number; 'by_code': string; 'by_barcode': string }
+  }
+  'product_spec_groups': {
+    key: number
+    value: any
+    indexes: { 'by_ingredient_id': number }
   }
   'recipes': {
     key: number
@@ -216,7 +221,7 @@ type StoreName = keyof LocalDB
 // ============================================================
 
 const DB_NAME = 'livecalc'
-const DB_VERSION = 6
+const DB_VERSION = 7
 
 let dbInstance: IDBPDatabase<LocalDB> | null = null
 
@@ -375,6 +380,18 @@ export async function getDb(): Promise<IDBPDatabase<LocalDB>> {
         const linksStore = db.createObjectStore('entity_quantity_links', { keyPath: 'id', autoIncrement: true })
         linksStore.createIndex('by_from', ['from_type', 'from_id'])
         linksStore.createIndex('by_to', ['to_type', 'to_id'])
+      }
+
+      // v7: 多条码（统一 barcode 字段）+ 商品规格组
+      if (oldVersion < 7) {
+        const barcodeStore = _transaction.objectStore('product_barcodes')
+        if (!barcodeStore.indexNames.contains('by_barcode')) {
+          barcodeStore.createIndex('by_barcode', 'barcode')
+        }
+        if (!db.objectStoreNames.contains('product_spec_groups')) {
+          const groupStore = db.createObjectStore('product_spec_groups', { keyPath: 'id', autoIncrement: true })
+          groupStore.createIndex('by_ingredient_id', 'ingredient_id')
+        }
       }
     },
   })

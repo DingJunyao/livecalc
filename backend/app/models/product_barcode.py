@@ -1,5 +1,5 @@
 """商品条码模型"""
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.core.base_model import AuditMixin
@@ -9,6 +9,9 @@ from app.core.database import Base
 class ProductBarcode(Base, AuditMixin):
     """商品条码 - 支持一个商品对应多个条码（店内自编条码场景）"""
     __tablename__ = "product_barcodes"
+    __table_args__ = (
+        UniqueConstraint("barcode", name="uq_product_barcodes_barcode"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     product_id = Column(Integer, ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)

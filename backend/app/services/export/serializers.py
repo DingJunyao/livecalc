@@ -316,7 +316,12 @@ def serialize_entity_density(ed: Any, entity_name: Optional[str]) -> dict:
     }
 
 
-def serialize_product(p: Any, ingredient_name: Optional[str], primary_barcode: Optional[str]) -> dict:
+def serialize_product(
+    p: Any,
+    ingredient_name: Optional[str],
+    primary_barcode: Optional[str],
+    spec_group_name: Optional[str] = None,
+) -> dict:
     """Product → products/{name}.json。
 
     primary_barcode 由调用方从 ProductBarcode 解析注入；image_url 走静态路径转换。
@@ -324,8 +329,9 @@ def serialize_product(p: Any, ingredient_name: Optional[str], primary_barcode: O
     return {
         "id": p.id,
         "name": p.name,
-        "brand": p.brand,
         "barcode": primary_barcode,
+        "spec_group_id": getattr(p, "spec_group_id", None),
+        "spec_group_name": spec_group_name,
         "image_url": convert_image_path(p.image_url),
         "ingredient_id": p.ingredient_id,
         "ingredient_name": ingredient_name,
@@ -333,6 +339,18 @@ def serialize_product(p: Any, ingredient_name: Optional[str], primary_barcode: O
         "aliases": p.aliases or [],
         "custom_nutrition_data": p.custom_nutrition_data,
         "custom_nutrition_source": p.custom_nutrition_source,
+    }
+
+
+def serialize_spec_group(g: Any) -> dict:
+    """ProductSpecGroup → product_spec_groups.json 元素。"""
+    return {
+        "id": g.id,
+        "name": g.name,
+        "ingredient_id": g.ingredient_id,
+        "custom_nutrition_data": g.custom_nutrition_data,
+        "custom_nutrition_source": g.custom_nutrition_source,
+        "is_active": bool(g.is_active),
     }
 
 

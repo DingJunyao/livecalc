@@ -985,8 +985,12 @@ class ProductDetailPageNotifier extends StateNotifier<ProductDetailPageState> {
   ) async {
     state = state.copyWith(savingNutrition: true);
     try {
-      final result = await _nutritionRepo
-          .saveProductNutrition(productId, nutrients, basis: basis);
+      final shared = state.nutrition;
+      final result = (shared?.specGroupId != null && !shared!.hasProductOverride)
+          ? await _nutritionRepo.saveSpecGroupNutrition(
+              shared.specGroupId!, nutrients, basis: basis)
+          : await _nutritionRepo
+              .saveProductNutrition(productId, nutrients, basis: basis);
       await _loadNutrition();
       return result;
     } finally {
@@ -997,7 +1001,10 @@ class ProductDetailPageNotifier extends StateNotifier<ProductDetailPageState> {
   Future<Object?> clearNutrition() async {
     state = state.copyWith(savingNutrition: true);
     try {
-      final result = await _nutritionRepo.clearProductNutrition(productId);
+      final shared = state.nutrition;
+      final result = (shared?.specGroupId != null && !shared!.hasProductOverride)
+          ? await _nutritionRepo.clearSpecGroupNutrition(shared.specGroupId!)
+          : await _nutritionRepo.clearProductNutrition(productId);
       await _loadNutrition();
       return result;
     } finally {

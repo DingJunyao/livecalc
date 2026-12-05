@@ -40,24 +40,22 @@ def test_update_with_empty_barcode_succeeds(db_session, as_admin, _seed):
     dirty_id, target_id = _seed
     resp = client.put(
         f"/api/v1/products/entity/{target_id}",
-        json={"name": "鹿茸菇（鲜）", "barcode": "", "brand": ""},
+        json={"name": "鹿茸菇（鲜）", "barcode": ""},
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["barcode"] is None
-    assert body["brand"] is None
 
 
 def test_create_with_empty_barcode_succeeds(db_session, as_admin, _seed):
     dirty_id, target_id = _seed
     resp = client.post(
         "/api/v1/products/entity",
-        json={"name": "鹿茸菇B", "ingredient_id": target_id, "barcode": "", "brand": ""},
+        json={"name": "鹿茸菇B", "ingredient_id": target_id, "barcode": ""},
     )
     assert resp.status_code in (200, 201), resp.text
     body = resp.json()
     assert body["barcode"] is None
-    assert body["brand"] is None
 
 
 def test_update_keeps_real_barcode_and_duplicate_check(db_session, as_admin, _seed):

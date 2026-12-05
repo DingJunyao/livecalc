@@ -65,6 +65,45 @@ class NutritionRepository {
     );
   }
 
+  Future<MutationReviewResult> saveSpecGroupNutrition(
+    int groupId,
+    List<NutrientEntry> nutrients, {
+    NutritionBasis basis = const NutritionBasis(),
+  }) async {
+    final all = <String, dynamic>{};
+    for (final n in nutrients) {
+      all[n.originalKey ?? n.label] = {'value': n.value, 'unit': n.unit};
+    }
+    final response = await _client.dio.put(
+      '/product-spec-groups/$groupId/nutrition',
+      data: {
+        'custom_nutrition_data': {
+          'all_nutrients': all,
+          'core_nutrients': all,
+          'reference_amount': normalizeBasisAmount(basis.amount),
+          'reference_unit': normalizeBasisUnit(basis.unit),
+        },
+      },
+    );
+    return MutationReviewResult.fromJson(
+      response.data is Map
+          ? Map<String, dynamic>.from(response.data as Map)
+          : {'success': true},
+    );
+  }
+
+  Future<MutationReviewResult> clearSpecGroupNutrition(int groupId) async {
+    final response = await _client.dio.put(
+      '/product-spec-groups/$groupId/nutrition',
+      data: {'custom_nutrition_data': null},
+    );
+    return MutationReviewResult.fromJson(
+      response.data is Map
+          ? Map<String, dynamic>.from(response.data as Map)
+          : {'success': true},
+    );
+  }
+
   /// 清空商品自定义营养（回退到继承原料数据）。
   Future<MutationReviewResult> clearProductNutrition(int id) async {
     final response =

@@ -122,6 +122,11 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
           onPressed: () => _openAddForm(),
         ),
         actions: [
+          ShellAction(
+            icon: Icons.inventory_2_outlined,
+            label: l10n.productSpecGroupManage,
+            onPressed: () => context.push('/products/spec-groups'),
+          ),
           ShellAction.custom(
             child: const CalcContextMenuButton(),
             label: l10n.calcContextTooltip,
@@ -136,8 +141,13 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
         // 宽底栏下一级目的地（Duo 展开竖屏 / 折叠横屏）不需要返回键。
         leading: context.shellTabRoot ? null : const AppBackButton(),
         // 刷新走 body 的下拉刷新，AppBar 不放刷新按钮，给标题留宽度。
-        actions: const [
-          CalcContextMenuButton(),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.inventory_2_outlined),
+            tooltip: l10n.productSpecGroupManage,
+            onPressed: () => context.push('/products/spec-groups'),
+          ),
+          const CalcContextMenuButton(),
         ],
       ),
       body: Column(
@@ -432,7 +442,7 @@ class _ProductCard extends ConsumerWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            item.brand ?? l10n.productNoBrand,
+                            item.specGroupName ?? '',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
@@ -677,24 +687,6 @@ class _ProductFilterSheetState extends ConsumerState<_ProductFilterSheet> {
                       ],
                     ),
                   const SizedBox(height: 20),
-                  Text(l10n.productBrand, style: theme.textTheme.labelLarge),
-                  const SizedBox(height: 8),
-                  DropdownButtonFormField<String?>(
-                    initialValue: _brand,
-                    isExpanded: true,
-                    decoration: _fieldDecoration(),
-                    hint: Text(l10n.productAllBrands),
-                    items: [
-                      DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text(l10n.productAllBrands),
-                      ),
-                      for (final b in widget.brandOptions)
-                        DropdownMenuItem<String?>(value: b, child: Text(b)),
-                    ],
-                    onChanged: (v) => setState(() => _brand = v),
-                  ),
-                  const SizedBox(height: 20),
                   Text(l10n.productSpecialConditions,
                       style: theme.textTheme.labelLarge),
                   const SizedBox(height: 8),
@@ -728,7 +720,7 @@ class _ProductFilterSheetState extends ConsumerState<_ProductFilterSheet> {
                   widget.onApply(
                     _ingredientId,
                     _categoryIds.toList()..sort(),
-                    _brand,
+                    null,
                     _conditions.toList()..sort(),
                     _favoritesOnly,
                   );

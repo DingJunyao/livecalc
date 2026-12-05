@@ -1,6 +1,21 @@
 <template>
   <div class="heatmap-canvas">
     <div ref="mapEl" class="heatmap-map" />
+    <!-- 底图切换（右上角；与商家地图同一份 map-config，可用底图 ≤1 时隐藏） -->
+    <div v-if="availableEngines.length > 1" class="heatmap-engine-switch">
+      <v-btn-group density="compact" divided>
+        <v-btn
+          v-for="e in availableEngines"
+          :key="e"
+          size="x-small"
+          :color="currentEngine === e ? 'primary' : 'default'"
+          :variant="currentEngine === e ? 'elevated' : 'outlined'"
+          @click="switchEngine(e)"
+        >
+          {{ e === 'osm' ? 'OSM' : (mapEngineNames[e] || e) }}
+        </v-btn>
+      </v-btn-group>
+    </div>
     <!-- 图例：分档色块 + 区间（buckets 缺省时只显示色序） -->
     <div v-if="buckets && buckets.p50 != null" class="heatmap-legend">
       <div
@@ -20,16 +35,23 @@
 </template>
 
 <script setup lang="ts">
-// 商家物价热力图画布：Leaflet 统一渲染（底图可切高德/OSM 瓦片），
+// 商家物价热力图画布：Leaflet 统一渲染（底图可切高德/百度/腾讯/天地图/OSM 瓦片），
 // 每商家一个 circleMarker 按价格分位分档着色，点击弹商家名+价格。
 // 不走 mapEngineManager 的 SDK 分支：热力覆盖层是 Leaflet 专属能力，
-// 统一用 Leaflet 瓦片（高德瓦片无 key 可用），保证所有部署一致。
+// 统一用 Leaflet 瓦片，保证所有部署一致。
+// 底图切换：与商家地图同一份 /merchants/map-config（enabled + default + key）。
+// 百度瓦片需要 Baidu CRS（与标准 CRS 不同），故切底图直接重建整个地图实例；
+// 商家坐标存 WGS84，按底图坐标系换算后再落点（gcj02/bd09），与商家地图同口径。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import L from 'leaflet'
 import 'leaflet.chinatmsproviders'
 import { formatMoney } from '@/utils/currency'
 import { useUserCurrency } from '@/composables/useUserCurrency'
+import { api } from '@/api'
+import { mapEngineNames } from '@/utils/map/mapTypes'
+import type { MapEngineType } from '@/utils/map/mapTypes'
+import { convertCoordinate, getCoordinateSystem } from '@/utils/coordinateTransform'
 
 export interface HeatmapItem {
   merchant_id: number
@@ -72,8 +94,78 @@ const { currency: userCurrency } = useUserCurrency()
 
 const mapEl = ref<HTMLDivElement | null>(null)
 let map: L.Map | null = null
-let tileLayer: L.TileLayer | null = null
+let tileLayers: L.TileLayer[] = []
 let markerGroup: L.LayerGroup | null = null
+
+// ---- 底图切换 ----
+const availableEngines = ref<MapEngineType[]>([])
+const currentEngine = ref<MapEngineType>(props.engine)
+const tiandituKey = ref<string>('')
+
+/** 与商家地图同一份配置：enabled 列表 + 默认底图 + 天地图 key。失败时不出切换器（保持当前底图）。 */
+async function loadMapConfig() {
+  try {
+    const config = await api.get('/merchants/map-config')
+    const enabled: string[] = config?.available_maps || []
+    const order: MapEngineType[] = ['amap', 'baidu', 'tencent', 'tianditu', 'osm']
+    availableEngines.value = order.filter(e => enabled.includes(e))
+    tiandituKey.value = config?.map_api_keys?.tianditu?.token || ''
+    if (config?.default_map && enabled.includes(config.default_map)) {
+      currentEngine.value = config.default_map
+    }
+  } catch {
+    availableEngines.value = []
+  }
+}
+
+function buildTileLayers(engine: MapEngineType): L.TileLayer[] {
+  const anyLayer = L.tileLayer as any
+  if (engine === 'amap') {
+    return [anyLayer.chinaProvider('GaoDe.Normal.Map', { maxZoom: 18 })]
+  }
+  if (engine === 'tencent') {
+    return [anyLayer.chinaProvider('Tencent.Normal.Map', { maxZoom: 18 })]
+  }
+  if (engine === 'tianditu') {
+    const opts = { key: tiandituKey.value, maxZoom: 18, minZoom: 5 }
+    // 底图 + 注记层（与 TiandituEngine 一致）
+    return [
+      anyLayer.chinaProvider('TianDiTu.Normal.Map', opts),
+      anyLayer.chinaProvider('TianDiTu.Normal.Annotion', opts),
+    ]
+  }
+  if (engine === 'baidu') {
+    return [anyLayer.chinaProvider('Baidu.Normal.Map', { maxZoom: 18, minZoom: 5 })]
+  }
+  return [L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 19,
+  })]
+}
+
+/** 数据库存 WGS84：按当前底图坐标系换算落点（商家地图同口径）。 */
+function displayCoord(lat: number, lng: number): [number, number] {
+  const cs = getCoordinateSystem(currentEngine.value)
+  if (cs !== 'wgs84') {
+    const c = convertCoordinate(lat, lng, 'wgs84', cs)
+    return [c.lat, c.lng]
+  }
+  return [lat, lng]
+}
+
+function destroyMap() {
+  map?.remove()
+  map = null
+  tileLayers = []
+  markerGroup = null
+}
+
+function switchEngine(engine: MapEngineType) {
+  if (engine === currentEngine.value) return
+  currentEngine.value = engine
+  // 百度用 Baidu CRS、其余用标准 CRS → 直接重建地图实例（renderMarkers 会重新 fitBounds）
+  destroyMap()
+  initMap()
+}
 
 // 分档色（绿→红）
 const COLORS = ['#2e7d32', '#7cb342', '#f9a825', '#ef6c00', '#c62828']
@@ -112,12 +204,15 @@ function colorFor(price: number): string {
 function renderMarkers() {
   if (!map || !markerGroup) return
   markerGroup.clearLayers()
+  const pts: Array<[number, number]> = []
   for (const item of props.items) {
+    const [lat, lng] = displayCoord(item.latitude, item.longitude)
+    pts.push([lat, lng])
     const color = colorFor(item.price)
     const label = props.mode === 'overall'
       ? `${t('compare.priceIndexUnit')}: ${Math.round((item.price_index ?? 0) * 10) / 10}`
       : formatMoney(item.price, userCurrency.value)
-    const marker = L.circleMarker([item.latitude, item.longitude], {
+    const marker = L.circleMarker([lat, lng], {
       radius: 9,
       color,
       fillColor: color,
@@ -131,10 +226,10 @@ function renderMarkers() {
     )
     markerGroup.addLayer(marker)
   }
-  // fitBounds 到全部点
-  if (props.items.length) {
-    const lats = props.items.map(i => i.latitude)
-    const lngs = props.items.map(i => i.longitude)
+  // fitBounds 到全部点（换算后的落点，与标记同坐标系）
+  if (pts.length) {
+    const lats = pts.map(p => p[0])
+    const lngs = pts.map(p => p[1])
     map.fitBounds([
       [Math.min(...lats), Math.min(...lngs)],
       [Math.max(...lats), Math.max(...lngs)],
@@ -144,30 +239,31 @@ function renderMarkers() {
 
 function initMap() {
   if (!mapEl.value || map) return
-  map = L.map(mapEl.value, { center: [34.5, 113.6], zoom: 10, zoomControl: true })
-  if (props.engine === 'amap') {
-    tileLayer = (L.tileLayer as any).chinaProvider('GaoDe.Normal.Map', { maxZoom: 18 })
-  } else {
-    tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap contributors', maxZoom: 19,
-    })
+  const options: L.MapOptions = { center: [34.5, 113.6], zoom: 10, zoomControl: true }
+  if (currentEngine.value === 'baidu') {
+    const baiduCrs = (L as any).CRS.Baidu
+    if (baiduCrs) {
+      options.crs = baiduCrs
+    } else {
+      console.warn('[HeatMapCanvas] Baidu CRS 不可用，回退 OSM')
+      currentEngine.value = 'osm'
+    }
   }
-  tileLayer.addTo(map)
+  map = L.map(mapEl.value, options)
+  tileLayers = buildTileLayers(currentEngine.value)
+  for (const tl of tileLayers) tl.addTo(map)
   markerGroup = L.layerGroup().addTo(map)
   renderMarkers()
 }
 
-onMounted(() => {
+// 先取底图配置再初始化（默认底图可能不是 OSM）；取配置失败也会走默认 OSM
+onMounted(async () => {
+  await loadMapConfig()
   initMap()
 })
 
 onBeforeUnmount(() => {
-  if (map) {
-    map.remove()
-    map = null
-    tileLayer = null
-    markerGroup = null
-  }
+  destroyMap()
 })
 
 watch(() => [props.items, props.buckets], () => renderMarkers(), { deep: true })
@@ -196,6 +292,16 @@ watch(() => [props.items, props.buckets], () => renderMarkers(), { deep: true })
   flex-direction: column;
   gap: 4px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+/* 底图切换：右上角（左上角被 Leaflet 缩放控件占用） */
+.heatmap-engine-switch {
+  position: absolute;
+  top: 8px;
+  inset-inline-end: 8px;
+  z-index: 500;
+}
+.heatmap-engine-switch :deep(.v-btn) {
+  background: rgba(255, 255, 255, 0.92);
 }
 .legend-item {
   display: flex;

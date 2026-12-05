@@ -6,6 +6,7 @@ import '../../../shared/models/merchant_price.dart';
 import '../models/product.dart';
 import '../../nutrition/models/usda_models.dart';
 import '../models/barcode_lookup.dart';
+import '../../../shared/models/nutrition.dart';
 
 class ProductPage {
   final List<Product> items;
@@ -139,6 +140,115 @@ class ProductRepository {
     return Product.fromJson(response.data as Map<String, dynamic>);
   }
 
+  Future<List<Map<String, dynamic>>> listBarcodes(int productId) async {
+    final response = await _client.dio.get('/products/entity/$productId/barcodes');
+    final data = response.data;
+    final rows = data is Map ? (data['items'] as List? ?? data['barcodes'] as List? ?? const []) : (data as List? ?? const []);
+    return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<void> addBarcode(int productId, String barcode) async {
+    await _client.dio.post('/products/entity/$productId/barcodes', data: {
+      'barcode': barcode,
+      'barcode_type': 'internal',
+      'is_primary': false,
+    });
+  }
+
+  Future<void> deleteBarcode(int barcodeId) async {
+    await _client.dio.delete('/products/entity/barcodes/$barcodeId');
+  }
+
+  Future<List<Map<String, dynamic>>> listAllSpecGroups() async {
+    final response = await _client.dio.get('/product-spec-groups');
+    final data = response.data;
+    final rows = data is List ? data : (data is Map ? (data['items'] as List? ?? const []) : const []);
+    return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> getSpecGroupComparison(int groupId) async {
+    final response =
+        await _client.dio.get('/product-spec-groups/$groupId/value-comparison');
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<Map<String, dynamic>> updateSpecGroup(int groupId, {required String name}) async {
+    final response = await _client.dio.put('/product-spec-groups/$groupId', data: {
+      'name': name,
+    });
+    return response.data is Map
+        ? Map<String, dynamic>.from(response.data as Map)
+        : <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> deleteSpecGroup(int groupId) async {
+    final response = await _client.dio.delete('/product-spec-groups/$groupId');
+    return response.data is Map
+        ? Map<String, dynamic>.from(response.data as Map)
+        : <String, dynamic>{};
+  }
+
+  Future<NutritionInfo> getSpecGroupNutrition(int groupId) async {
+    final response =
+        await _client.dio.get('/product-spec-groups/$groupId/nutrition');
+    final data = Map<String, dynamic>.from(response.data as Map);
+    final custom = data['custom_nutrition_data'] is Map
+        ? Map<String, dynamic>.from(data['custom_nutrition_data'] as Map)
+        : <String, dynamic>{};
+    return NutritionInfo.fromJson({
+      ...data,
+      'product_id': groupId,
+      'nutrition': custom,
+      'custom_nutrition_data': custom,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> listSpecGroups(int ingredientId) async {
+    final response = await _client.dio.get('/product-spec-groups', queryParameters: {
+      'ingredient_id': ingredientId,
+    });
+    final data = response.data;
+    final rows = data is List ? data : (data is Map ? (data['items'] as List? ?? const []) : const []);
+    return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<Map<String, dynamic>> createSpecGroup({
+    required String name,
+    required int ingredientId,
+    int? initialProductId,
+  }) async {
+    final response = await _client.dio.post('/product-spec-groups', data: {
+      'name': name,
+      'ingredient_id': ingredientId,
+      if (initialProductId != null) 'initial_product_id': initialProductId,
+    });
+    return Map<String, dynamic>.from(response.data as Map);
+  }
+
+  Future<void> setSpecGroup(int productId, int? groupId) async {
+    await _client.dio.put('/products/entity/$productId', data: {
+      'spec_group_id': groupId,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> findSimilar({
+    String? name,
+    int? ingredientId,
+    String? barcode,
+    int? excludeProductId,
+  }) async {
+    final params = <String, dynamic>{};
+    if (name != null && name.trim().isNotEmpty) params['name'] = name.trim();
+    if (ingredientId != null) params['ingredient_id'] = ingredientId;
+    if (barcode != null && barcode.trim().isNotEmpty) params['barcode'] = barcode.trim();
+    if (excludeProductId != null) params['exclude_product_id'] = excludeProductId;
+    if (params.isEmpty) return const [];
+    final response = await _client.dio.get('/products/similar', queryParameters: params);
+    final data = response.data;
+    final rows = data is List ? data : const [];
+    return rows.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
   Future<BarcodeLookupResult> lookupBarcode(String barcode) async {
     final code = Uri.encodeComponent(barcode.trim());
     try {
@@ -167,8 +277,34 @@ class ProductRepository {
       'name': name,
       'ingredient_id': ingredientId,
     };
-    if (brand != null && brand.isNotEmpty) payload['brand'] = brand;
     if (barcode != null && barcode.isNotEmpty) payload['barcode'] = barcode;
+    if (aliases.isNotEmpty) payload['aliases'] = aliases;
+    if (tags.isNotEmpty) payload['tags'] = tags;
+    final response = await _client.dio.post('/products/entity', data: payload);
+    return Product.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  /// 新建商品并一次提交多个条码（新表单使用；测试 fake 无需覆盖）。
+  Future<Product> createProductWithBarcodes({
+    required String name,
+    required int ingredientId,
+    List<String> barcodes = const [],
+    int? specGroupId,
+    String? specGroupName,
+    List<String> aliases = const [],
+    List<String> tags = const [],
+  }) async {
+    final payload = <String, dynamic>{
+      'name': name,
+      'ingredient_id': ingredientId,
+    };
+    if (barcodes.isNotEmpty) {
+      payload['barcodes'] = barcodes;
+      payload['barcode'] = barcodes.first;
+    }
+    if (specGroupName != null && specGroupName.isNotEmpty) {
+      payload['spec_group_name'] = specGroupName;
+    }
     if (aliases.isNotEmpty) payload['aliases'] = aliases;
     if (tags.isNotEmpty) payload['tags'] = tags;
     final response = await _client.dio.post('/products/entity', data: payload);
@@ -188,7 +324,6 @@ class ProductRepository {
     final payload = <String, dynamic>{};
     if (name != null) payload['name'] = name;
     if (ingredientId != null) payload['ingredient_id'] = ingredientId;
-    if (brand != null) payload['brand'] = brand;
     if (barcode != null) payload['barcode'] = barcode;
     if (aliases != null) payload['aliases'] = aliases;
     if (tags != null) payload['tags'] = tags;

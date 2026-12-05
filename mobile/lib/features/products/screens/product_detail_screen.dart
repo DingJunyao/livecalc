@@ -132,7 +132,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           in product.pendingProposal?.updateData.keys ?? const <String>[])
         switch (field) {
           'name' => l10n.productPendingName,
-          'brand' => l10n.productPendingBrand,
+          'spec_group_id' => l10n.productSpecGroup,
           'barcode' => l10n.productPendingBarcode,
           'ingredient_id' => l10n.productPendingLinkedIngredient,
           'aliases' => l10n.productPendingAliases,
@@ -707,9 +707,9 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                                 RadioListTile<int>(
                                   value: sibling.id,
                                   title: Text(sibling.name),
-                                  subtitle: sibling.brand != null &&
-                                          sibling.brand!.isNotEmpty
-                                      ? Text(sibling.brand!)
+                                  subtitle: sibling.specGroupName != null &&
+                                          sibling.specGroupName!.isNotEmpty
+                                      ? Text(sibling.specGroupName!)
                                       : null,
                                 ),
                             ],
@@ -975,17 +975,56 @@ class _ProductBasicInfoCard extends StatelessWidget {
               ],
             ),
             const Divider(height: 8),
-            if (product.brand != null && product.brand!.isNotEmpty)
-              _ProductInfoRow(
-                icon: Icons.tag_outlined,
-                label: l10n.productBrand,
-                value: product.brand!,
+            if (product.specGroupName != null && product.specGroupName!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.inventory_2_outlined,
+                            size: 16, color: theme.colorScheme.outline),
+                        const SizedBox(width: 12),
+                        Text(l10n.productSpecGroup,
+                            style: theme.textTheme.bodyMedium
+                                ?.copyWith(color: theme.colorScheme.outline)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            product.specGroupName!,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (product.specGroupMembers.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final member in product.specGroupMembers)
+                            ActionChip(
+                              label: Text(member.name),
+                              onPressed: member.id == product.id
+                                  ? null
+                                  : () => context.push('/products/${member.id}'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
-            if (product.barcode != null && product.barcode!.isNotEmpty)
+            if (product.barcodes.isNotEmpty || (product.barcode?.isNotEmpty ?? false))
               _ProductInfoRow(
                 icon: Icons.barcode_reader,
                 label: l10n.productBarcode,
-                value: product.barcode!,
+                value: (product.barcodes.isNotEmpty
+                        ? product.barcodes
+                        : [product.barcode!])
+                    .join(' / '),
               ),
             if (product.ingredientName != null)
               InkWell(

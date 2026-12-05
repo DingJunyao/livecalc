@@ -3,6 +3,7 @@ import 'dart:developer';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/shell_app_bar.dart';
 import '../../../l10n/app_localizations.dart';
@@ -91,8 +92,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   late final IngredientRepository _ingredientRepository;
   late final EntityRepository _entityRepository;
   late final TextEditingController _nameController;
-  late final TextEditingController _brandController;
   late final TextEditingController _barcodeController;
+  final List<String> _barcodes = [];
+  List<Map<String, dynamic>> _specGroups = [];
+  int? _specGroupId;
+  String _newSpecGroupName = '';
+  List<Map<String, dynamic>> _similarProducts = [];
+  Timer? _similarDebounce;
+  late final TextEditingController _newSpecGroupNameController;
   late final TextEditingController _ingredientSearchController;
   final FocusNode _ingredientFocusNode = FocusNode();
   Timer? _ingredientSearchDebounce;
@@ -160,15 +167,13 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
   /// 新增态字段快照：prefill（扫码带入）算作初始值，不算「写过信息」。
   late final String _initialNameText;
-  late final String _initialBrandText;
-  late final String _initialBarcodeText;
+  late String _initialBarcodesText;
 
   /// 是否在新增态下写过任何信息（字段变化/关联原料/别名/新增对应原料/草稿）。
   bool get _hasUnsavedInput =>
       !_isEdit &&
       (_nameController.text.trim() != _initialNameText ||
-          _brandController.text.trim() != _initialBrandText ||
-          _barcodeController.text.trim() != _initialBarcodeText ||
+          _barcodes.join(',') != _initialBarcodesText ||
           _aliases.isNotEmpty ||
           _createNewIngredient ||
           _newIngredientNameController.text.trim().isNotEmpty ||
@@ -193,22 +198,31 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _nameController = TextEditingController(
       text: widget.prefill?.name ?? initialProduct?.name,
     );
-    _brandController = TextEditingController(
-      text: widget.prefill?.brand ?? initialProduct?.brand,
-    );
     _barcodeController = TextEditingController(
       text: widget.prefill?.barcode ?? initialProduct?.barcode,
     );
+    _barcodes.addAll(
+      (initialProduct?.barcodes.isNotEmpty ?? false)
+          ? initialProduct!.barcodes
+          : <String>[
+              if ((widget.prefill?.barcode ?? initialProduct?.barcode ?? '').isNotEmpty)
+                widget.prefill?.barcode ?? initialProduct!.barcode!,
+            ],
+    );
     _ingredientSearchController = TextEditingController();
     _newIngredientNameController = TextEditingController();
+    _newSpecGroupNameController = TextEditingController();
     _selectedIngredient = widget.fixedIngredient;
+    if (widget.fixedIngredient != null) {
+      unawaited(_loadSpecGroups());
+    }
     _initialName = _nameController.text.trim();
     _initialIngredientId =
         initialProduct?.ingredientId ?? widget.fixedIngredient?.id;
     _lastSelectedIngredientId = _initialIngredientId;
     _initialNameText = _nameController.text.trim();
-    _initialBrandText = _brandController.text.trim();
-    _initialBarcodeText = _barcodeController.text.trim();
+    _initialBarcodesText = _barcodes.join(',');
+    _specGroupId = initialProduct?.specGroupId;
 
     if (_isEdit) {
       _loading = true;
@@ -221,11 +235,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _cancelPendingIngredientSearch();
     _ingredientSelectionGuardTimer?.cancel();
     _nameController.dispose();
-    _brandController.dispose();
     _barcodeController.dispose();
     _ingredientSearchController.dispose();
     _newIngredientNameController.dispose();
+    _newSpecGroupNameController.dispose();
     _ingredientFocusNode.dispose();
+    _similarDebounce?.cancel();
     super.dispose();
   }
 
@@ -243,8 +258,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       setState(() {
         _nameController.text = product.name;
         _initialName = product.name.trim();
-        _brandController.text = product.brand ?? '';
-        _barcodeController.text = product.barcode ?? '';
+        _barcodes
+          ..clear()
+          ..addAll(product.barcodes.isNotEmpty ? product.barcodes : <String>[if (product.barcode != null && product.barcode!.isNotEmpty) product.barcode!]);
+        _barcodeController.clear();
+        _initialBarcodesText = _barcodes.join(',');
+        _specGroupId = product.specGroupId;
         _aliases = List.of(product.aliases);
         _tags = List.of(product.tags);
         _selectedIngredient = product.ingredientId == null
@@ -263,6 +282,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         }
         _loading = false;
       });
+      unawaited(_loadSpecGroups());
+      unawaited(_loadSimilar());
     } catch (_) {
       if (mounted) {
         setState(() => _loading = false);
@@ -346,11 +367,161 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     if (!completer.isCompleted) completer.complete(result);
   }
 
+  void _addBarcode() {
+    final code = _barcodeController.text.trim();
+    _scheduleSimilar();
+    if (code.isEmpty) return;
+    if (!_barcodes.contains(code)) {
+      setState(() => _barcodes.add(code));
+    }
+    _barcodeController.clear();
+  }
+
+  Future<void> _loadSpecGroups() async {
+    final ingredientId = _selectedIngredient?.id;
+    if (ingredientId == null) {
+      if (mounted) setState(() => _specGroups = []);
+      return;
+    }
+    try {
+      final rows = await _productRepository.listSpecGroups(ingredientId);
+      if (!mounted) return;
+      if (rows.isEmpty && _specGroups.isEmpty) return;
+      setState(() {
+        _specGroups = rows;
+        if (_specGroupId != null &&
+            !rows.any((row) => row['id'] == _specGroupId)) {
+          _specGroupId = null;
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => _specGroups = []);
+    }
+  }
+
+  void _scheduleSimilar() {
+    _similarDebounce?.cancel();
+    _similarDebounce = Timer(const Duration(milliseconds: 350), _loadSimilar);
+  }
+
+  Future<void> _loadSimilar() async {
+    final name = _nameController.text.trim();
+    final barcode = _barcodes.isNotEmpty ? _barcodes.first : '';
+    if (name.isEmpty && barcode.isEmpty) {
+      if (mounted) setState(() => _similarProducts = []);
+      return;
+    }
+    try {
+      final rows = await _productRepository.findSimilar(
+        name: name,
+        ingredientId: _selectedIngredient?.id,
+        barcode: barcode,
+        excludeProductId: widget.product?.id,
+      );
+      if (!mounted) return;
+      if (rows.isEmpty && _similarProducts.isEmpty) return;
+      setState(() => _similarProducts = rows);
+    } catch (_) {
+      if (mounted) setState(() => _similarProducts = []);
+    }
+  }
+
+  Future<void> _applyJoinGroup(Map<String, dynamic> item) async {
+    final l10n = AppLocalizations.of(context);
+    int? groupId = item['spec_group_id'] is int ? item['spec_group_id'] as int : null;
+    try {
+      if (groupId == null) {
+        final targetId = item['id'];
+        final ingredientId = item['ingredient_id'];
+        if (targetId is! int || ingredientId is! int) return;
+        // 从相似商品建组：把它作为初始成员；当前商品保存时再加入，两个商品同组
+        final group = await _productRepository.createSpecGroup(
+          name: (item['name'] ?? '').toString(),
+          ingredientId: ingredientId,
+          initialProductId: targetId,
+        );
+        groupId = group['id'] is int ? group['id'] as int : null;
+      }
+      if (groupId == null) return;
+      if (!mounted) return;
+      setState(() {
+        _specGroupId = groupId;
+        _newSpecGroupName = '';
+        _newSpecGroupNameController.text = '';
+      });
+      await _loadSpecGroups();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.productSpecGroupCreated)),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.commonSaveFailedRetry)),
+      );
+    }
+  }
+
+  Future<void> _saveSpecGroupAssignment(int productId) async {
+    final groupName = _newSpecGroupName.trim();
+    if (groupName.isNotEmpty) {
+      final group = await _productRepository.createSpecGroup(
+        name: groupName,
+        ingredientId: _selectedIngredient!.id,
+        initialProductId: productId,
+      );
+      _specGroupId = group['id'] is int ? group['id'] as int : null;
+    } else {
+      await _productRepository.setSpecGroup(productId, _specGroupId);
+    }
+  }
+
+  Future<void> _appendBarcodeToSuggestion(Map<String, dynamic> item) async {
+    final code = _barcodes.isNotEmpty ? _barcodes.first : _barcodeController.text.trim();
+    final targetId = item['id'];
+    if (code.isEmpty || targetId is! int) return;
+    try {
+      await _productRepository.addBarcode(targetId, code);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).productSimilarBarcodeAppended)),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).productMergeFailed)),
+        );
+      }
+    }
+  }
+
+  Future<void> _mergeIntoSuggestion(Map<String, dynamic> item) async {
+    final targetId = item['id'];
+    if (!_isEdit || targetId is! int) return;
+    final l10n = AppLocalizations.of(context);
+    try {
+      final result = await _productRepository.mergeIntoProduct(
+        widget.product!.id,
+        targetProductId: targetId,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.pending ? result.message : l10n.productMergeSuccess)),
+      );
+      if (!result.pending) context.pop();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.productMergeFailed)),
+        );
+      }
+    }
+  }
+
   Future<void> _scanBarcode() async {
     final scanner = widget.scanner ?? showBarcodeScannerSheet;
     final code = await scanner(context);
     if (code == null || code.trim().isEmpty || !mounted) return;
-    _barcodeController.text = code.trim();
     setState(() => _barcodeLoading = true);
     try {
       final result = await _productRepository.lookupBarcode(code);
@@ -359,26 +530,35 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       // 否则扫已建档商品等于没反应。
       final l10n = AppLocalizations.of(context);
       if (!result.found) {
+        setState(() {
+          if (!_barcodes.contains(code.trim())) _barcodes.add(code.trim());
+        });
+        _scheduleSimilar();
         _showBarcodeHint(l10n.productBarcodeNotFound);
         return;
       }
       if (result.product.id != null) {
-        // 条码已属于本库已有商品：回填它的名字会撞「条码已存在」校验，直接提示。
+        // 条码已属于本库已有商品：不重复添加，提示直接使用该商品。
         _showBarcodeHint(
           l10n.productBarcodeExists(result.product.name ?? code),
         );
         return;
       }
       setState(() {
+        if (!_barcodes.contains(code.trim())) _barcodes.add(code.trim());
         if (_nameController.text.trim().isEmpty) {
-          _nameController.text = result.product.name ?? '';
-        }
-        if (_brandController.text.trim().isEmpty) {
-          _brandController.text = result.product.brand ?? '';
+          final brand = (result.product.brand ?? '').trim();
+          final name = (result.product.name ?? '').trim();
+          _nameController.text = brand.isNotEmpty && name.isNotEmpty && !name.contains(brand)
+              ? '$brand $name'
+              : name;
         }
       });
     } catch (_) {
       // 外部服务失败时保留扫码得到的条码，用户可以继续手工填写。
+      if (!_barcodes.contains(code.trim())) {
+        setState(() => _barcodes.add(code.trim()));
+      }
     } finally {
       if (mounted) setState(() => _barcodeLoading = false);
     }
@@ -551,11 +731,38 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           isAdmin: widget.isAdmin,
           name: name,
           ingredientId: _selectedIngredient!.id,
-          brand: _brandController.text.trim(),
-          barcode: _barcodeController.text.trim(),
+          barcode: _barcodes.isNotEmpty ? _barcodes.first : null,
           aliases: _aliases,
           tags: _tags,
         );
+        // 主条码随 updateProduct 提交；其余条码是子资源：新增直接生效，删除普通用户走审核
+        final originalBarcodes = widget.product?.barcodes ?? const <String>[];
+        final secondary = _barcodes.length > 1 ? _barcodes.sublist(1) : const <String>[];
+        for (final code in secondary) {
+          if (!originalBarcodes.contains(code)) {
+            await _productRepository.addBarcode(widget.product!.id, code);
+          }
+        }
+        if (originalBarcodes.isNotEmpty) {
+          final rows = await _productRepository.listBarcodes(widget.product!.id);
+          for (final code in originalBarcodes) {
+            if (_barcodes.contains(code)) continue;
+            Map<String, dynamic>? row;
+            for (final item in rows) {
+              if (item['barcode'] == code) {
+                row = item;
+                break;
+              }
+            }
+            if (row != null && row['id'] is int) {
+              await _productRepository.deleteBarcode(row['id'] as int);
+            }
+          }
+        }
+        if (_newSpecGroupName.trim().isNotEmpty ||
+            _specGroupId != (widget.product?.specGroupId)) {
+          await _saveSpecGroupAssignment(widget.product!.id);
+        }
         if (!mounted) return;
         // 只有变更真正落地（管理员直写）才调和：普通用户的换绑走待审，可能被驳回
         if (ingredientChanged && !result.pending) {
@@ -572,11 +779,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         createdProduct = await _productRepository.createProduct(
           name: name,
           ingredientId: _selectedIngredient!.id,
-          brand: _brandController.text.trim(),
-          barcode: _barcodeController.text.trim(),
+          barcode: _barcodes.isNotEmpty ? _barcodes.first : null,
           aliases: _aliases,
           tags: _tags,
         );
+        for (final code in _barcodes.skip(1)) {
+          await _productRepository.addBarcode(createdProduct.id, code);
+        }
+        if (_newSpecGroupName.trim().isNotEmpty || _specGroupId != null) {
+          await _saveSpecGroupAssignment(createdProduct.id);
+        }
       }
       if (!mounted) return;
       if (!_isEdit) {
@@ -1046,6 +1258,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           _selectedIngredient = ingredient;
           _searching = false;
         });
+        unawaited(_loadSpecGroups());
+        _scheduleSimilar();
         // 新增态：换原料后草稿里引用「旧原料独有单位」的行要先改指向同名单位，
         // 没有同名单位才去掉（草稿只在本地，改没有服务端副作用；编辑态在保存时做）
         unawaited(_reconcileDraftUnitsForIngredient(
@@ -1158,6 +1372,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       TextFormField(
                         controller: _nameController,
                         initialValue: null,
+                        onChanged: (_) => _scheduleSimilar(),
                         decoration: InputDecoration(
                           labelText: l10n.productName,
                           border: const OutlineInputBorder(),
@@ -1197,19 +1412,49 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                           ),
                         ],
                       ],
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _brandController,
-                        initialValue: null,
-                        decoration: InputDecoration(
-                          labelText: l10n.productBrand,
-                          border: const OutlineInputBorder(),
+                      if (!_createNewIngredient) ...[
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<int?>(
+                          initialValue: _specGroupId,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: l10n.productSpecGroup,
+                            helperText: l10n.productSpecGroupHint,
+                            border: const OutlineInputBorder(),
+                          ),
+                          items: [
+                            DropdownMenuItem<int?>(
+                              value: null,
+                              child: Text(l10n.productSpecGroupNone),
+                            ),
+                            for (final group in _specGroups)
+                              DropdownMenuItem<int?>(
+                                value: group['id'] as int?,
+                                child: Text((group['name'] ?? '').toString()),
+                              ),
+                          ],
+                          onChanged: (value) => setState(() {
+                            _specGroupId = value;
+                            if (value != null) _newSpecGroupName = '';
+                          }),
                         ),
-                      ),
-                      const SizedBox(height: 16),
+                        if (_specGroupId == null) ...[
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            controller: _newSpecGroupNameController,
+                            decoration: InputDecoration(
+                              labelText: l10n.productSpecGroupNew,
+                              border: const OutlineInputBorder(),
+                            ),
+                            onChanged: (value) => _newSpecGroupName = value,
+                          ),
+                        ],
+                      ],
+                      const SizedBox(height: 8),
                       TextFormField(
                         controller: _barcodeController,
                         initialValue: null,
+                        onFieldSubmitted: (_) => _addBarcode(),
                         decoration: InputDecoration(
                           labelText: l10n.productBarcode,
                           border: const OutlineInputBorder(),
@@ -1227,6 +1472,20 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                                 ),
                         ),
                       ),
+                      if (_barcodes.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (var i = 0; i < _barcodes.length; i++)
+                              InputChip(
+                                label: Text(_barcodes[i]),
+                                onDeleted: () => setState(() => _barcodes.removeAt(i)),
+                              ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       AliasTagsField(
                         label: l10n.ingredientAliases,
@@ -1315,6 +1574,82 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                               ),
                             ],
                           ),
+                      ],
+                      const SizedBox(height: 16),
+                      if (_similarProducts.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Text(l10n.productSimilarTitle,
+                            style: Theme.of(context).textTheme.labelLarge),
+                        const SizedBox(height: 8),
+                        Card(
+                          margin: EdgeInsets.zero,
+                          child: Column(
+                            children: [
+                              for (final item in _similarProducts.take(5))
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        (item['name'] ?? '').toString(),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall,
+                                      ),
+                                      if ((item['spec_group_name'] ??
+                                                  item['ingredient_name'] ??
+                                                  '')
+                                              .toString()
+                                              .isNotEmpty)
+                                        Text(
+                                          (item['spec_group_name'] ??
+                                                  item['ingredient_name'] ??
+                                                  '')
+                                              .toString(),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      const SizedBox(height: 4),
+                                      Wrap(
+                                        spacing: 4,
+                                        runSpacing: 4,
+                                        children: [
+                                          if (_barcodes.isNotEmpty)
+                                            TextButton(
+                                              onPressed: () =>
+                                                  _appendBarcodeToSuggestion(item),
+                                              child: Text(l10n
+                                                  .productSimilarAppendBarcode),
+                                            ),
+                                          TextButton(
+                                            onPressed: () =>
+                                                _applyJoinGroup(item),
+                                            child: Text(
+                                                l10n.productSimilarJoinGroup),
+                                          ),
+                                          if (_isEdit)
+                                            TextButton(
+                                              onPressed: () =>
+                                                  _mergeIntoSuggestion(item),
+                                              child: Text(
+                                                  l10n.productSimilarMerge),
+                                            ),
+                                          TextButton(
+                                            onPressed: () => context
+                                                .push('/products/${item['id']}'),
+                                            child: Text(l10n.productSimilarOpen),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       ],
                     ],
                   ),

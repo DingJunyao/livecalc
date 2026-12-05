@@ -209,7 +209,15 @@ export async function lookupBarcode(params: Record<string, string>): Promise<any
 
   let product = products.find((item: any) => isActive(item) && item.barcode === barcode)
   if (!product) {
-    const barcodeRows = await getByIndex('product_barcodes', 'by_code', barcode)
+    let barcodeRows: any[] = []
+    try {
+      barcodeRows = await getByIndex('product_barcodes', 'by_barcode', barcode)
+    } catch {
+      barcodeRows = []
+    }
+    if (!barcodeRows.length) {
+      barcodeRows = await getByIndex('product_barcodes', 'by_code', barcode)
+    }
     const productId = barcodeRows.find((row: any) => row.is_active !== false)?.product_id
     product = products.find((item: any) => item.id === productId && isActive(item))
   }
@@ -235,8 +243,15 @@ export async function lookupBarcode(params: Record<string, string>): Promise<any
 export async function createEntity(_params: Record<string, string>, data?: any): Promise<any> {
   // IndexedDB structured cloning cannot store Vue's reactive form proxy.
   const payload = JSON.parse(JSON.stringify(data || {}))
+  const codes: string[] = Array.isArray(payload.barcodes)
+    ? payload.barcodes.filter(Boolean)
+    : (payload.barcode ? [payload.barcode] : [])
+  const specGroupName = payload.spec_group_name
+  delete payload.barcodes
+  delete payload.spec_group_name
   const id = await addOne('products', {
     ...payload,
+    barcode: codes[0] || null,
     is_active: true,
     aliases: payload.aliases || [],
     tags: payload.tags || [],
@@ -244,14 +259,43 @@ export async function createEntity(_params: Record<string, string>, data?: any):
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   })
-  return await getById('products', id as number)
+  const productId = id as number
+  for (let i = 0; i < codes.length; i += 1) {
+    await addOne('product_barcodes', {
+      product_id: productId,
+      barcode: codes[i],
+      code: codes[i],
+      barcode_type: 'internal',
+      is_primary: i === 0,
+      is_active: true,
+      created_at: new Date().toISOString(),
+    })
+  }
+  if (specGroupName) {
+    // 本地模式：按名称找同原料组，找不到则新建
+    const groups = await getAll('product_spec_groups') as any[]
+    let group = groups.find((g: any) => g.ingredient_id === payload.ingredient_id && g.name === specGroupName && g.is_active !== false)
+    if (!group) {
+      const gid = await addOne('product_spec_groups', {
+        name: specGroupName,
+        ingredient_id: payload.ingredient_id,
+        is_active: true,
+        created_at: new Date().toISOString(),
+      })
+      group = await getById('product_spec_groups', gid as number)
+    }
+    await putOne('products', { ...(await getById('products', productId)), spec_group_id: group.id, id: productId })
+  }
+  return await getById('products', productId)
 }
 
 export async function updateEntity(params: Record<string, string>, data?: any): Promise<any> {
   const id = parseInt(params.id)
   const existing = await getById('products', id)
   if (!existing) throw localError('productNotFound', 404, { id })
-  await putOne('products', { ...existing, ...data, id, updated_at: new Date().toISOString() })
+  const payload = JSON.parse(JSON.stringify(data || {}))
+  delete payload.barcodes
+  await putOne('products', { ...existing, ...payload, id, updated_at: new Date().toISOString() })
   return await getById('products', id)
 }
 
@@ -489,12 +533,32 @@ export async function listBarcodes(params: Record<string, string>): Promise<any>
   return { items: barcodes, total: barcodes.length }
 }
 
+export async function updateBarcode(params: Record<string, string>, data?: any): Promise<any> {
+  const id = parseInt(params.barcodeId)
+  const row = await getById('product_barcodes', id)
+  if (!row) throw localError('notFound', 404, { id })
+  await putOne('product_barcodes', { ...row, ...(data || {}), id, updated_at: new Date().toISOString() })
+  return await getById('product_barcodes', id)
+}
+
+export async function deleteBarcode(params: Record<string, string>): Promise<any> {
+  const id = parseInt(params.barcodeId)
+  const row = await getById('product_barcodes', id)
+  if (!row) throw localError('notFound', 404, { id })
+  await putOne('product_barcodes', { ...row, is_active: false, updated_at: new Date().toISOString() })
+  return { ok: true }
+}
+
 export async function addBarcode(params: Record<string, string>, data?: any): Promise<any> {
   const productId = parseInt(params.id)
+  const code = String(data?.barcode || data?.code || '').trim()
   const id = await addOne('product_barcodes', {
     product_id: productId,
-    code: data?.code,
-    standard: data?.standard || 'ean13',
+    barcode: code,
+    code,
+    barcode_type: data?.barcode_type || 'internal',
+    is_primary: !!data?.is_primary,
+    is_active: true,
     created_at: new Date().toISOString(),
   })
   return await getById('product_barcodes', id as number)

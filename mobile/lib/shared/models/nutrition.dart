@@ -71,6 +71,11 @@ class NutritionInfo {
   final List<NutrientEntry> nutrients;
   final EntityPendingProposal? pendingProposal;
 
+  /// 规格组共享营养信息（仅商品响应有）
+  final int? specGroupId;
+  final String? specGroupName;
+  final bool hasProductOverride;
+
   /// 商品自身的自定义营养（来自响应的 custom_nutrition_data），**不含**沿原料
   /// fallback 链继承来的值。商品响应里 nutrients 是合并值（展示用），编辑器
   /// 预填必须用这一份，否则商品没填营养时会带出原料的值并被保存成商品数据
@@ -87,6 +92,9 @@ class NutritionInfo {
     this.nutrients = const [],
     this.pendingProposal,
     this.ownNutrients = const [],
+    this.specGroupId,
+    this.specGroupName,
+    this.hasProductOverride = false,
   });
 
   bool get hasData => nutrients.isNotEmpty;
@@ -112,6 +120,9 @@ class NutritionInfo {
       baseQuantity: basis.amount,
       baseUnit: basis.unit,
       source: json['source'] as String?,
+      specGroupId: json['spec_group_id'] as int?,
+      specGroupName: json['spec_group_name'] as String?,
+      hasProductOverride: json['has_product_override'] == true,
       nutrients: _parseNutrients(core, all),
       pendingProposal: json['pending_proposal'] is Map<String, dynamic>
           ? EntityPendingProposal.fromJson(
@@ -174,6 +185,9 @@ class NutritionInfo {
       source: data.containsKey('custom_nutrition_source')
           ? data['custom_nutrition_source']?.toString()
           : data['source']?.toString() ?? source,
+      specGroupId: specGroupId,
+      specGroupName: specGroupName,
+      hasProductOverride: hasProductOverride,
       nutrients: _parseNutrients(
         _stringKeyMap(custom['core_nutrients']),
         _stringKeyMap(custom['all_nutrients']),

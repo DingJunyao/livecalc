@@ -3632,4 +3632,84 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get aboutServerVersionMissing =>
       'غير مُبلَّغ (إصدار الخادم قديم، يرجى ترقيته)';
+
+  @override
+  String get productSpecGroup => 'مجموعة الأحجام';
+
+  @override
+  String get productSpecGroupNone => 'بدون مجموعة أحجام';
+
+  @override
+  String get productSpecGroupNew => 'مجموعة أحجام جديدة';
+
+  @override
+  String get productSpecGroupHint =>
+      'يمكن للأحجام المختلفة مشاركة جدول التغذية';
+
+  @override
+  String get productSimilarTitle => 'منتجات مشابهة';
+
+  @override
+  String get productSimilarJoinGroup => 'الانضمام للمجموعة';
+
+  @override
+  String get productSimilarOpen => 'عرض';
+
+  @override
+  String get productSimilarAppendBarcode => 'إضافة الباركود';
+
+  @override
+  String get productSimilarMerge => 'دمج';
+
+  @override
+  String get productSimilarBarcodeAppended => 'تمت إضافة الباركود';
+
+  @override
+  String get productSpecGroupManage => 'مجموعات أحجام المنتجات';
+
+  @override
+  String get productSpecGroupCreate => 'مجموعة أحجام جديدة';
+
+  @override
+  String get productSpecGroupName => 'اسم مجموعة الأحجام';
+
+  @override
+  String get productSpecGroupIngredient => 'المكوّن المرتبط';
+
+  @override
+  String get productSpecGroupEmpty => 'لا توجد مجموعات أحجام بعد';
+
+  @override
+  String productSpecGroupMemberCount(int count) {
+    return '$count أحجام';
+  }
+
+  @override
+  String get productSpecGroupEditNutrition => 'تعديل التغذية المشتركة';
+
+  @override
+  String get productSpecGroupDelete => 'حذف مجموعة الأحجام';
+
+  @override
+  String productSpecGroupDeleteConfirm(String name) {
+    return 'هل تريد حذف مجموعة الأحجام \"$name\"؟';
+  }
+
+  @override
+  String get productSpecGroupCreated => 'تم إنشاء مجموعة الأحجام';
+
+  @override
+  String get productSpecGroupDeleted => 'تم حذف مجموعة الأحجام';
+
+  @override
+  String get productSpecGroupNoComparablePrice => 'لا يمكن التحويل إلى kg/L';
+
+  @override
+  String get productSpecGroupPickProduct => 'اختر منتجاً (يُنسخ الاسم/التغذية)';
+
+  @override
+  String get productSpecGroupEdit => 'تعديل مجموعة الأحجام';
+
+  @override
+  String get productSpecGroupUpdated => 'تم تحديث مجموعة الأحجام';
 }

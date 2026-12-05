@@ -115,7 +115,11 @@ export async function evaluateItem(item: any): Promise<{ cost: number | null; cu
     // 营养：商品自建营养（custom_nutrition_data，基准 reference_amount/reference_unit）优先，
     // 其次继承关联原料的 nutrition_data —— 与云端 NutritionMixin 合并口径一致
     const product = (await getAll('products')).find((p: any) => p.id === item.product_id)
-    const custom = product?.custom_nutrition_data
+    let custom = product?.custom_nutrition_data
+    if (!custom && product?.spec_group_id) {
+      const group = await getById('product_spec_groups', product.spec_group_id)
+      custom = group?.custom_nutrition_data || null
+    }
     const customAll = custom?.nutrients?.all_nutrients
     let nutrition: any = null
     if (customAll) {

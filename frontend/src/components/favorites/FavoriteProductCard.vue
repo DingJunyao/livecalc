@@ -11,8 +11,7 @@
       <v-chip v-if="item.is_active === false" size="x-small" color="warning" variant="tonal" class="ms-1">{{ t('products.pendingEdit') }}</v-chip>
     </v-list-item-title>
     <v-list-item-subtitle>
-      <span>{{ item.brand || t('products.noBrand') }}</span>
-      <span v-if="item.ingredient_name" class="text-medium-emphasis ms-2">· {{ item.ingredient_name }}</span>
+      <span v-if="item.ingredient_name" class="text-medium-emphasis">{{ item.ingredient_name }}</span>
       <span v-if="item.latest_price != null" class="text-tertiary font-weight-bold ms-2">
         {{ formatMoney(item.latest_price, userCurrency) }}<span v-if="item.latest_price_unit" class="text-caption font-weight-regular text-medium-emphasis"> / {{ item.latest_price_unit }}</span>
       </span>
@@ -43,9 +42,8 @@
         </v-avatar>
         <div class="text-body-2 font-weight-medium text-truncate">{{ item.name }}</div>
       </div>
-      <div class="text-caption text-medium-emphasis">
-        {{ item.brand || t('products.noBrand') }}
-        <span v-if="item.ingredient_name">· {{ item.ingredient_name }}</span>
+      <div v-if="item.ingredient_name" class="text-caption text-medium-emphasis">
+        {{ item.ingredient_name }}
       </div>
       <div v-if="item.latest_price != null" class="text-subtitle-1 font-weight-bold text-tertiary">
         {{ formatMoney(item.latest_price, userCurrency) }}<span v-if="item.latest_price_unit" class="text-caption font-weight-regular text-medium-emphasis"> / {{ item.latest_price_unit }}</span>

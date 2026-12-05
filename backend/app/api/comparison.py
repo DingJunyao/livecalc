@@ -17,12 +17,12 @@
     必然落在窗口内）。
 """
 from collections import defaultdict
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from statistics import median
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import desc, func, or_
+from sqlalchemy import asc, desc, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -46,8 +46,6 @@ from app.services.recipe_service import (
 )
 from app.services.price_region import (
     apply_region_filter,
-    is_stale_recorded_at,
-    record_price_in_user_currency,
     region_subtree_ids,
 )
 from app.models.administrative_region import AdministrativeRegion
@@ -865,11 +863,19 @@ async def comparison_heatmap(
 ):
     """商家物价热力图数据（圆点分档着色用）。
 
-    - mode=item：选一个原料/商品，返回各商家的该品代表价（每 (商家,商品) 取最新
-      一条有效记录 → 折算到用户币种 → ¥/斤 归一 → 同商家按权重加权）。
-    - mode=overall：不选实体，篮子 = 基准地区（region_ids 第一个）近一年有记录的
-      商品（上限 50）；每商家对篮子的加权均价 → price_index = 商家价 / 所选地区
-      全部商家价的中位数 ×100（中位数=100，分档自解释）。
+    - mode=item：选一个原料/商品，返回各商家的该品代表价（每 (商家,商品)
+      取近一年内「最近有记录日」的当日均价（同日多条取均价，与概览卡片价
+      同口径）→ ¥/斤 归一 → 同商家按权重加权）。
+    - mode=overall：不选实体，篮子 = 基准地区（region_ids 第一个）近一年有
+      记录的商品按记录数降序取前 50（稳定口径，同商品集每次查询一致）；
+      每商家对篮子的加权均价 → price_index = 商家价 / 全部商家价的中位数
+      ×100（中位数=100，分档自解释）。
+
+    商家内聚合与概览卡片价同规则：参与商品超 30 天陈旧时放开（宁旧勿缺），
+    放开时该商家标 is_stale；buckets 分位只取非陈旧商家，全陈旧回退全部。
+
+    口径提示：本端点基准 = 当前地图全部商家的中位价；概览物价指数基准 =
+    第一个选中地区，两者含义不同、不可直接对比（前端说明文案已注明）。
 
     返回 buckets 分位（p25/p50/p75/p90）供前端图例与着色分档；
     坐标缺失（latitude/longitude 为空）的商家不返回（地图上无法渲染）。
@@ -914,13 +920,28 @@ async def comparison_heatmap(
                 product_ids = [entity_id]
         else:
             cutoff = now - timedelta(days=BASKET_WINDOW_DAYS)
-            basket_q = db.query(ProductRecord.product_id.distinct()).filter(
-                ProductRecord.is_active == True,  # noqa: E712
-                ProductRecord.price.isnot(None),
-                ProductRecord.recorded_at >= cutoff,
+            # 稳定篮子：按基准地区内记录数降序 + 商品 id 兜底取前 50
+            #（此前 distinct() 无排序截断，篮子组成非确定性）
+            # 注意 apply_region_filter 会 join，须在 limit 之前应用
+            basket_q = (
+                db.query(
+                    ProductRecord.product_id.label("pid"),
+                    func.count(ProductRecord.id).label("cnt"),
+                )
+                .filter(
+                    ProductRecord.is_active == True,  # noqa: E712
+                    ProductRecord.price.isnot(None),
+                    ProductRecord.recorded_at >= cutoff,
+                )
+                .group_by(ProductRecord.product_id)
+                .order_by(desc(func.count(ProductRecord.id)), asc(ProductRecord.product_id))
             )
-            basket_rows = apply_region_filter(basket_q, db, compare_items[0]["spec"]).all()
-            product_ids = [r[0] for r in basket_rows][:50]  # 上限 50 防查询过重
+            basket_rows = (
+                apply_region_filter(basket_q, db, compare_items[0]["spec"])
+                .limit(50)  # 上限 50 防查询过重
+                .all()
+            )
+            product_ids = [r[0] for r in basket_rows]
 
         if not product_ids:
             return {
@@ -928,7 +949,10 @@ async def comparison_heatmap(
                 "items": [], "buckets": {},
             }
 
-        # 每 (商家, 商品) 取子树内最新一条有效记录（join Merchant 界定子树）
+        # 每 (商家, 商品) 取子树内近一年的记录（join Merchant 界定子树已由
+        # mid_set 完成），按「最近有记录日」当日均价聚合（同日多条取均价，
+        # 与概览 _region_price_data 同口径；此前为「最新一条、不限时效」）
+        cutoff = now - timedelta(days=BASKET_WINDOW_DAYS)
         records = (
             db.query(ProductRecord)
             .filter(
@@ -936,55 +960,58 @@ async def comparison_heatmap(
                 ProductRecord.merchant_id.in_(mid_set),
                 ProductRecord.is_active == True,  # noqa: E712
                 ProductRecord.price.isnot(None),
+                ProductRecord.recorded_at >= cutoff,
             )
-            .order_by(ProductRecord.recorded_at.desc())
+            .order_by(ProductRecord.recorded_at)
             .all()
         )
-        mp_latest: Dict[Tuple[int, int], object] = {}
+        today = utc_datetime_to_local_date(now, tz)
+        by_mp_day: Dict[Tuple[int, int], Dict[date, List[float]]] = defaultdict(lambda: defaultdict(list))
+        latest_day: Dict[Tuple[int, int], date] = {}
         sample_counts: Dict[int, set] = defaultdict(set)
         for record in records:
             key = (record.merchant_id, record.product_id)
-            if key not in mp_latest:
-                mp_latest[key] = record
+            day = utc_datetime_to_local_date(record.recorded_at, tz)
+            by_mp_day[key][day].append(_unit_price_per_jin(db, record))
+            if key not in latest_day or day > latest_day[key]:
+                latest_day[key] = day
             sample_counts[record.merchant_id].add(record.product_id)
+        mp_price: Dict[Tuple[int, int], float] = {}
+        for key, by_day in by_mp_day.items():
+            day_prices = by_day[max(by_day)]
+            mp_price[key] = sum(day_prices) / len(day_prices)
 
-        # 每商家：商品内均价 → 权重加权（与 latest-price-by-merchant 同口径，
-        # 归一单位统一 ¥/斤，跨商品可比）
-        from app.services.price_aggregator import record_standard_grams
-        from app.services.ingredient_price_service import _resolve_weight
-
+        # 每商家：商品内「最近有记录日」均价 → 权重加权；参与商品全部超
+        # 30 天时放开（宁旧勿缺，此时标 is_stale）——与概览卡片价同规则，
+        # 归一单位统一 ¥/斤，跨商品可比
         pw = _weight_map(db, product_ids, uid)
         merchant_prices: Dict[int, float] = {}
+        merchant_stale: Dict[int, bool] = {}
         for mid in mid_set:
-            weighted = []
-            for pid in product_ids:
-                record = mp_latest.get((mid, pid))
-                if record is None:
-                    continue
-                grams = record_standard_grams(
-                    db, record.standard_quantity, record.standard_unit_id, pid)
-                if grams <= 0:
-                    continue
-                unit_price = float(record_price_in_user_currency(record)) * 500.0 / grams
+            pids_with = [pid for pid in product_ids if (mid, pid) in mp_price]
+            if not pids_with:
+                continue
+            fresh = [pid for pid in pids_with
+                     if (today - latest_day[(mid, pid)]).days <= INGREDIENT_PRICE_STALE_DAYS]
+            pool = fresh or pids_with
+            num = den = 0.0
+            for pid in pool:
                 w = pw.get(pid, 50)
                 if w <= 0:
                     continue
-                weighted.append((unit_price, w))
-            if not weighted:
+                num += mp_price[(mid, pid)] * w
+                den += w
+            if den <= 0:
                 continue
-            num = sum(up * w for up, w in weighted)
-            den = sum(w for _, w in weighted)
             merchant_prices[mid] = round(num / den, 2)
+            merchant_stale[mid] = not fresh
 
-        # 分位（非陈旧价；全陈旧时用全部）
-        prices_all = [
+        # 分位（非陈旧商家优先；全陈旧时用全部）
+        prices_fresh = [
             p for mid, p in merchant_prices.items()
-            if not is_stale_recorded_at(mp_latest[
-                next(k for k in mp_latest if k[0] == mid)
-            ].recorded_at)
+            if not merchant_stale.get(mid, False)
         ]
-        if not prices_all:
-            prices_all = list(merchant_prices.values())
+        prices_all = prices_fresh or list(merchant_prices.values())
         buckets: Dict[str, Optional[float]] = {}
         if prices_all:
             s = sorted(prices_all)
@@ -1001,14 +1028,6 @@ async def comparison_heatmap(
             price = merchant_prices.get(mid)
             if price is None:
                 continue
-            # 陈旧判定：该商家任一参与商品为最新记录即可代表，取最新那条
-            latest_at = None
-            for pid in product_ids:
-                record = mp_latest.get((mid, pid))
-                if record is not None and (
-                    latest_at is None or record.recorded_at > latest_at
-                ):
-                    latest_at = record.recorded_at
             item: Dict[str, Any] = {
                 "merchant_id": mid,
                 "name": m.name,
@@ -1017,7 +1036,7 @@ async def comparison_heatmap(
                 "is_open": bool(m.is_open),
                 "region_id": m.region_id,
                 "price": price,
-                "is_stale": is_stale_recorded_at(latest_at),
+                "is_stale": merchant_stale.get(mid, False),
                 "sample_count": len(sample_counts.get(mid) or set()),
             }
             if mode == "overall":

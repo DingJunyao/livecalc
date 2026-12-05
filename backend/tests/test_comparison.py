@@ -712,6 +712,66 @@ def test_comparison_heatmap_overall_mode(db_session):
         _cleanup_fixture(db_session, fx)
 
 
+def test_comparison_heatmap_day_average_and_stale_fallback(db_session):
+    """口径统一：每 (商家,商品) 取「最近有记录日」当日均价（同日多条取均价，
+    而非最新单条）；参与商品全部超 30 天的商家标 is_stale，分位只取非陈旧商家。"""
+    from app.api.comparison import comparison_heatmap
+    from app.models.merchant import Merchant
+    from app.models.product import ProductRecord
+
+    fx = _build_fixture(db_session)
+    rids = f"{fx['cities']['A'].id},{fx['cities']['B'].id}"
+    # 商家A 同一记录日再加一条 20 元记录 → 当日均价 (10+20)/2 = 15（时间戳相同避免跨日歧义）
+    dup_a = ProductRecord(
+        user_id=FakeUser.id, product_id=fx["product"].id, product_name=fx["product"].name,
+        merchant_id=fx["merchant_a"].id, price=20.0,
+        original_quantity=STD_QTY, original_unit_id=fx["gram"].id,
+        standard_quantity=STD_QTY, standard_unit_id=fx["gram"].id,
+        recorded_at=fx["record_a"].recorded_at, is_active=True,
+    )
+    # 商家C（城市A）仅一条 40 天前记录 → 参与商品全部超期 → is_stale 且价格仍返回
+    merchant_c = Merchant(
+        name=f"商家C-{fx['suffix']}", region_id=fx["cities"]["A"].id,
+        latitude=34.75, longitude=113.44,
+    )
+    db_session.add_all([dup_a, merchant_c])
+    db_session.flush()
+    record_c = ProductRecord(
+        user_id=FakeUser.id, product_id=fx["product"].id, product_name=fx["product"].name,
+        merchant_id=merchant_c.id, price=30.0,
+        original_quantity=STD_QTY, original_unit_id=fx["gram"].id,
+        standard_quantity=STD_QTY, standard_unit_id=fx["gram"].id,
+        recorded_at=datetime.now(timezone.utc) - timedelta(days=40), is_active=True,
+    )
+    db_session.add(record_c)
+    db_session.commit()
+    try:
+        res = asyncio.run(comparison_heatmap(
+            request=_fake_request(), mode="overall",
+            entity_type="ingredient", entity_id=None,
+            region_ids=rids,
+            db=db_session, current_user=FakeUser(), tz="UTC",
+        ))
+        by_mid = {it["merchant_id"]: it for it in res["items"]}
+        # 同日两条记录取均价（旧口径为最新单条，结果依赖记录排序）
+        assert by_mid[fx["merchant_a"].id]["price"] == pytest.approx(15.0)
+        assert by_mid[fx["merchant_a"].id]["is_stale"] is False
+        assert by_mid[merchant_c.id]["price"] == pytest.approx(30.0)
+        assert by_mid[merchant_c.id]["is_stale"] is True
+        # 分位只取非陈旧商家：fresh = [15, 100]，round(0.5)=0（银行家舍入）→ p50 = 15
+        assert res["buckets"]["p50"] == pytest.approx(15.0)
+        # price_index 基准 = 全图商家中位价：30/15×100 = 200.0
+        assert by_mid[merchant_c.id]["price_index"] == pytest.approx(200.0)
+    finally:
+        db_session.query(ProductRecord).filter(
+            ProductRecord.id.in_([dup_a.id, record_c.id])
+        ).delete(synchronize_session=False)
+        db_session.query(Merchant).filter(Merchant.id == merchant_c.id).delete(
+            synchronize_session=False)
+        db_session.commit()
+        _cleanup_fixture(db_session, fx)
+
+
 def test_comparison_heatmap_requires_entity_in_item_mode(db_session):
     """单品模式缺 entity_id 报 400；无坐标商家不返回。"""
     from app.api.comparison import comparison_heatmap

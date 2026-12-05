@@ -356,20 +356,8 @@ def lookup_with_provider(
 
 
 def _local_product(db: Session, barcode: str) -> Product | None:
-    primary = (
-        db.query(Product)
-        .join(Ingredient, Product.ingredient_id == Ingredient.id)
-        .filter(
-            Product.barcode == barcode,
-            Product.is_active.is_(True),
-            Ingredient.is_active.is_(True),
-        )
-        .first()
-    )
-    if primary:
-        return primary
-
-    return (
+    # product_barcodes 是唯一事实来源
+    product = (
         db.query(Product)
         .join(ProductBarcode, ProductBarcode.product_id == Product.id)
         .join(Ingredient, Product.ingredient_id == Ingredient.id)
@@ -381,12 +369,26 @@ def _local_product(db: Session, barcode: str) -> Product | None:
         )
         .first()
     )
+    if product:
+        return product
+
+    # 兼容旧库：条码尚未回填到 product_barcodes 时读遗留列（仅读）
+    return (
+        db.query(Product)
+        .join(Ingredient, Product.ingredient_id == Ingredient.id)
+        .filter(
+            Product.barcode == barcode,
+            Product.is_active.is_(True),
+            Ingredient.is_active.is_(True),
+        )
+        .first()
+    )
 
 
 def _local_payload(product: Product, barcode: str) -> dict:
     payload = _clean_product(barcode, {
         "name": product.name,
-        "brand": product.brand,
+        "brand": None,
         "spec": None,
         "manufacturer": None,
         "image_url": product.image_url,

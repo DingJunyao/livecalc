@@ -14,6 +14,9 @@ from app.services.proposals.base import ApplyResult
 from app.services.proposals.executors._crud_base import CrudExecutorBase, _json_safe
 from app.models.product_entity import Product
 from app.models.product import ProductRecord
+from app.models.product_barcode import ProductBarcode
+from app.services import product_barcode_service as barcode_svc
+from app.services import product_spec_group_service as group_svc
 from app.core.exceptions import LocalizedHTTPException
 
 
@@ -35,6 +38,31 @@ class ProductExecutor(CrudExecutorBase):
         )
         if obj is None:
             raise LocalizedHTTPException(status_code=404, message='商品 {eid} 不存在或已删除', eid=eid)
+        # update 中的 barcode 走条码表，执行期再查一次唯一性
+        if action == "update":
+            payload = proposal.payload or {}
+            if payload.get("spec_group_id") is not None:
+                group_svc.validate_group_for_product(db, obj, payload["spec_group_id"])
+            code = (payload.get("barcode") or "").strip()
+            if code:
+                dup = (
+                    db.query(ProductBarcode)
+                    .filter(
+                        ProductBarcode.barcode == code,
+                        ProductBarcode.is_active == True,  # noqa: E712
+                        ProductBarcode.product_id != eid,
+                    )
+                    .first()
+                )
+                if dup is not None:
+                    raise LocalizedHTTPException(status_code=400, message='条码已存在')
+                legacy = (
+                    db.query(Product)
+                    .filter(Product.barcode == code, Product.id != eid)
+                    .first()
+                )
+                if legacy is not None:
+                    raise LocalizedHTTPException(status_code=400, message='条码已存在')
 
     def build_snapshot(self, db: Session, proposal) -> dict:
         """覆写：delete 动作额外附带级联价格记录数量（供审核台展示影响范围）。"""
@@ -53,9 +81,55 @@ class ProductExecutor(CrudExecutorBase):
     def apply(self, db: Session, proposal) -> ApplyResult:
         if proposal.action == "delete":
             return self._apply_delete(db, proposal)
+        if proposal.action == "update" and (
+            "barcode" in (proposal.payload or {}) or "spec_group_id" in (proposal.payload or {})
+        ):
+            return self._apply_update_with_barcode(db, proposal)
         result = super().apply(db, proposal)
         if proposal.action == "update":
             self._sync_record_names(db, proposal, result)
+        return result
+
+    def _apply_update_with_barcode(self, db: Session, proposal) -> ApplyResult:
+        """update 同时改主条码/规格组：其余字段照常 setattr。"""
+        eid = proposal.entity_id
+        obj = db.query(Product).get(eid)
+        if obj is None:
+            raise LocalizedHTTPException(status_code=404, message='商品 {eid} 不存在', eid=eid)
+        payload = dict(proposal.payload or {})
+        has_barcode = "barcode" in payload
+        has_group = "spec_group_id" in payload
+        new_code = payload.pop("barcode", None) if has_barcode else None
+        group_id = payload.pop("spec_group_id", None) if has_group else None
+        snapshot = {k: _json_safe(getattr(obj, k)) for k in payload if hasattr(obj, k)}
+        for key, value in payload.items():
+            if hasattr(obj, key):
+                setattr(obj, key, value)
+        old_code = barcode_svc.primary_barcode_string(db, obj) if has_barcode else None
+        group_restore = None
+        if has_barcode:
+            barcode_svc.set_primary(db, obj, new_code or None, payload.get("updated_by"))
+        if has_group:
+            group_restore = group_svc.attach_product(
+                db, obj, group_id, payload.get("updated_by")
+            )
+        db.flush()
+        result = ApplyResult(
+            snapshot={
+                **snapshot,
+                "_old_primary_barcode": old_code if has_barcode else None,
+                "_has_barcode": has_barcode,
+                "_group_restore": group_restore,
+            },
+            revert_payload={
+                "restore": snapshot,
+                "_old_primary_barcode": old_code if has_barcode else None,
+                "_has_barcode": has_barcode,
+                "_group_restore": group_restore,
+            },
+            summary=f"已更新商品 {eid}",
+        )
+        self._sync_record_names(db, proposal, result)
         return result
 
     def _sync_record_names(self, db: Session, proposal, result: ApplyResult) -> None:
@@ -138,6 +212,12 @@ class ProductExecutor(CrudExecutorBase):
     def revert(self, db: Session, proposal) -> None:
         if proposal.action != "delete":
             super().revert(db, proposal)
+            rp = proposal.revert_payload or {}
+            obj = db.query(Product).get(eid) if (eid := proposal.entity_id) else None
+            if obj is not None and rp.get("_has_barcode"):
+                barcode_svc.set_primary(db, obj, rp.get("_old_primary_barcode"))
+            if obj is not None and rp.get("_group_restore"):
+                group_svc.revert_attach(db, obj, rp["_group_restore"])
             # 还原改名同步过的价格记录名（逐行旧值）
             restore = (proposal.revert_payload or {}).get("record_name_restore") or {}
             for record_id, old_name in restore.items():

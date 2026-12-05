@@ -595,7 +595,9 @@
   "nutritionFromProductsTooltip": "原料未记录该营养素，按其下 {count} 个商品的营养信息加权平均计算",
   "@nutritionFromProductsTooltip": {
     "placeholders": {
-      "count": { "type": "int" }
+      "count": {
+        "type": "int"
+      }
     }
   },
   "@nutritionNutrientSugar": {},
@@ -906,7 +908,9 @@
   "priceNoProductFoundCreate": "未找到「{name}」，点此新增商品",
   "@priceNoProductFoundCreate": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "quickFillTitle": "快速填写",
@@ -1303,7 +1307,9 @@
   "productBarcodeExists": "该条码已属于商品「{name}」，无需重复创建",
   "@productBarcodeExists": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "productTags": "标签",
@@ -1640,9 +1646,6 @@
   "plansTypeRecipe": "菜谱",
   "plansTypeIngredient": "原料",
   "plansTypeProduct": "商品",
-  "plansTypeRecipe": "菜谱",
-  "plansTypeIngredient": "原料",
-  "plansTypeProduct": "商品",
   "homeSwapAll": "换一换",
   "@homeSwapAll": {},
   "homeNotSet": "未设置",
@@ -1724,12 +1727,13 @@
     }
   },
   "recipeCostPerServings": "{amount} / {count} 人份",
-"recipeCostPerServing": "{amount} / 份",
+  "recipeCostPerServing": "{amount} / 份",
   "@recipeCostPerServing": {
     "placeholders": {
       "amount": {}
     }
-  },  "@recipeCostPerServings": {
+  },
+  "@recipeCostPerServings": {
     "placeholders": {
       "amount": {},
       "count": {}
@@ -2341,7 +2345,7 @@
       "message": {}
     }
   },
-    "blacklistActionFailed": "操作失败：{message}",
+  "blacklistActionFailed": "操作失败：{message}",
   "@blacklistActionFailed": {
     "placeholders": {
       "message": {}
@@ -2384,15 +2388,31 @@
   "compareLowestIndex": "指数最低",
   "@compareLowestIndex": {},
   "compareRecordCount": "{count} 条价格记录",
-  "@compareRecordCount": {"placeholders": {"count": {}}},
+  "@compareRecordCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareEntityCount": "{count} 种商品",
-  "@compareEntityCount": {"placeholders": {"count": {}}},
+  "@compareEntityCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "comparePriceIndexTitle": "物价指数（{base} = 100）",
-  "@comparePriceIndexTitle": {"placeholders": {"base": {}}},
+  "@comparePriceIndexTitle": {
+    "placeholders": {
+      "base": {}
+    }
+  },
   "comparePriceIndexCaption": "物价指数",
   "@comparePriceIndexCaption": {},
   "compareBasketNote": "篮子含 {count} 种商品（基准地区近一年有记录）",
-  "@compareBasketNote": {"placeholders": {"count": {}}},
+  "@compareBasketNote": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareBasketTrendTitle": "篮子均价趋势",
   "@compareBasketTrendTitle": {},
   "compareTrendUnit": "元/斤",
@@ -2400,7 +2420,11 @@
   "compareByRegion": "按地区",
   "@compareByRegion": {},
   "compareRegionsSuffix": "等 {count} 个地区",
-  "@compareRegionsSuffix": {"placeholders": {"count": {}}},
+  "@compareRegionsSuffix": {
+    "placeholders": {
+      "count": {}
+    }
+  },
   "compareEntityTypeIngredient": "原料",
   "@compareEntityTypeIngredient": {},
   "compareEntityTypeProduct": "商品",
@@ -2420,7 +2444,11 @@
   "compareUnassignedNote": "未分配地区的商家计入所有地区",
   "@compareUnassignedNote": {},
   "compareStaleRecord": "最近记录 {days} 天前",
-  "@compareStaleRecord": {"placeholders": {"days": {}}},
+  "@compareStaleRecord": {
+    "placeholders": {
+      "days": {}
+    }
+  },
   "compareNoRegionData": "所选地区暂无该实体价格",
   "@compareNoRegionData": {},
   "compareUnknownRegion": "未知地区",
@@ -2465,7 +2493,7 @@
   "@compareHeatmapModeOverall": {},
   "compareHeatmapPickEntity": "选择原料或商品",
   "@compareHeatmapPickEntity": {},
-  "compareHeatmapOverallNote": "按共同商品篮子显示每个商家的物价指数（中位数=100）",
+  "compareHeatmapOverallNote": "按共同商品篮子显示每个商家的物价指数（全图商家中位数=100；与概览物价指数口径不同，不可直接对比）",
   "@compareHeatmapOverallNote": {},
   "compareHeatmapEmpty": "所选地区暂无有坐标的商家价格数据",
   "@compareHeatmapEmpty": {},
@@ -2556,5 +2584,67 @@
   "aboutAppleMapName": "Apple 地图",
   "@aboutAppleMapName": {},
   "aboutServerVersionMissing": "未上报（服务端版本较旧，请升级后端）",
-  "@aboutServerVersionMissing": {}
+  "@aboutServerVersionMissing": {},
+  "productSpecGroup": "规格组",
+  "@productSpecGroup": {},
+  "productSpecGroupNone": "不加入规格组",
+  "@productSpecGroupNone": {},
+  "productSpecGroupNew": "新建规格组",
+  "@productSpecGroupNew": {},
+  "productSpecGroupHint": "同商品不同规格可共享营养成分表",
+  "@productSpecGroupHint": {},
+  "productSimilarTitle": "相似商品",
+  "@productSimilarTitle": {},
+  "productSimilarJoinGroup": "加入规格组",
+  "@productSimilarJoinGroup": {},
+  "productSimilarOpen": "查看",
+  "@productSimilarOpen": {},
+  "productSimilarAppendBarcode": "追加条码",
+  "@productSimilarAppendBarcode": {},
+  "productSimilarMerge": "合并",
+  "@productSimilarMerge": {},
+  "productSimilarBarcodeAppended": "条码已追加",
+  "@productSimilarBarcodeAppended": {},
+  "productSpecGroupManage": "商品规格组",
+  "@productSpecGroupManage": {},
+  "productSpecGroupCreate": "新建规格组",
+  "@productSpecGroupCreate": {},
+  "productSpecGroupName": "规格组名称",
+  "@productSpecGroupName": {},
+  "productSpecGroupIngredient": "关联原料",
+  "@productSpecGroupIngredient": {},
+  "productSpecGroupEmpty": "还没有规格组",
+  "@productSpecGroupEmpty": {},
+  "productSpecGroupMemberCount": "{count} 个规格",
+  "@productSpecGroupMemberCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "productSpecGroupEditNutrition": "编辑共享营养",
+  "@productSpecGroupEditNutrition": {},
+  "productSpecGroupDelete": "删除规格组",
+  "@productSpecGroupDelete": {},
+  "productSpecGroupDeleteConfirm": "确定删除规格组「{name}」？",
+  "@productSpecGroupDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "productSpecGroupCreated": "规格组已创建",
+  "@productSpecGroupCreated": {},
+  "productSpecGroupDeleted": "规格组已删除",
+  "@productSpecGroupDeleted": {},
+  "productSpecGroupNoComparablePrice": "无法按 kg/L 折算",
+  "@productSpecGroupNoComparablePrice": {},
+  "productSpecGroupPickProduct": "选择商品（自动带入名称/营养）",
+  "@productSpecGroupPickProduct": {},
+  "productSpecGroupEdit": "编辑规格组",
+  "@productSpecGroupEdit": {},
+  "productSpecGroupUpdated": "规格组已更新",
+  "@productSpecGroupUpdated": {}
 }

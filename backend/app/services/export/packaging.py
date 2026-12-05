@@ -26,6 +26,7 @@ from app.models.entity_density import EntityDensity
 from app.models.entity_unit_override import EntityUnitOverride
 from app.models.product_entity import Product
 from app.models.product_barcode import ProductBarcode
+from app.models.product_spec_group import ProductSpecGroup
 from app.models.product_ingredient_link import ProductIngredientLink
 from app.models.entity_quantity_link import EntityQuantityLink
 from app.models.product import ProductRecord
@@ -259,6 +260,14 @@ def build_export_zip(db: Session, user, scope: str) -> tuple[bytes, dict]:
     unit_overrides = _query(EntityUnitOverride, es.entity_unit_override_ids)
     products = _query(Product, es.product_ids)
     barcodes = _query(ProductBarcode, es.barcode_ids)
+    group_ids = {p.spec_group_id for p in products if getattr(p, "spec_group_id", None)}
+    spec_groups = (
+        db.query(ProductSpecGroup)
+        .filter(ProductSpecGroup.id.in_(group_ids))
+        .all()
+        if group_ids else []
+    )
+    spec_group_names = {g.id: g.name for g in spec_groups}
     links = _query(ProductIngredientLink, es.product_link_ids)
     all_entity_links = (
         db.query(EntityQuantityLink)
@@ -398,9 +407,16 @@ def build_export_zip(db: Session, user, scope: str) -> tuple[bytes, dict]:
     products_payload = _safe_build(
         "products",
         lambda: [
-            S.serialize_product(p, ing_names.get(p.ingredient_id), barcode_primary.get(p.id))
+            S.serialize_product(
+                p, ing_names.get(p.ingredient_id), barcode_primary.get(p.id),
+                spec_group_names.get(getattr(p, "spec_group_id", None)),
+            )
             for p in products
         ],
+    )
+    spec_groups_payload = _safe_build(
+        "product_spec_groups",
+        lambda: [S.serialize_spec_group(g) for g in spec_groups],
     )
     barcodes_payload = _safe_build(
         "product_barcodes",
@@ -606,7 +622,7 @@ def build_export_zip(db: Session, user, scope: str) -> tuple[bytes, dict]:
             "howto_cook_compatible": ["recipes", "ingredients", "nutritions", "units"],
             "extended": ["unit_conversions", "ingredient_categories", "ingredient_hierarchy",
                          "entity_densities", "entity_unit_overrides", "products",
-                         "product_barcodes", "product_ingredient_links",
+                         "product_barcodes", "product_spec_groups", "product_ingredient_links",
                          "entity_quantity_links", "price_records",
                          "merchants", "user_places", "user_favorites", "user_merchant_favorites",
                          "blacklist_groups", "user_ingredient_blacklist",
@@ -624,6 +640,7 @@ def build_export_zip(db: Session, user, scope: str) -> tuple[bytes, dict]:
             "entity_unit_overrides": len(unit_overrides_payload),
             "products": len(products_payload),
             "product_barcodes": len(barcodes_payload),
+            "product_spec_groups": len(spec_groups_payload),
             "product_ingredient_links": len(links_payload),
             "entity_quantity_links": len(entity_links_payload),
             "price_records": len(records_payload),
@@ -661,6 +678,7 @@ def build_export_zip(db: Session, user, scope: str) -> tuple[bytes, dict]:
             zf.writestr("entity_unit_overrides.json", json.dumps(unit_overrides_payload, ensure_ascii=False, indent=2))
             zf.writestr("products.json", json.dumps(products_payload, ensure_ascii=False, indent=2))
             zf.writestr("product_barcodes.json", json.dumps(barcodes_payload, ensure_ascii=False, indent=2))
+            zf.writestr("product_spec_groups.json", json.dumps(spec_groups_payload, ensure_ascii=False, indent=2))
             zf.writestr("product_ingredient_links.json", json.dumps(links_payload, ensure_ascii=False, indent=2))
             zf.writestr("entity_quantity_links.json", json.dumps(entity_links_payload, ensure_ascii=False, indent=2))
             zf.writestr("price_records.json", json.dumps(records_payload, ensure_ascii=False, indent=2))

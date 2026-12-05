@@ -6803,6 +6803,156 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未上报（服务端版本较旧，请升级后端）'**
   String get aboutServerVersionMissing;
+
+  /// No description provided for @productSpecGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'规格组'**
+  String get productSpecGroup;
+
+  /// No description provided for @productSpecGroupNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'不加入规格组'**
+  String get productSpecGroupNone;
+
+  /// No description provided for @productSpecGroupNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建规格组'**
+  String get productSpecGroupNew;
+
+  /// No description provided for @productSpecGroupHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'同商品不同规格可共享营养成分表'**
+  String get productSpecGroupHint;
+
+  /// No description provided for @productSimilarTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'相似商品'**
+  String get productSimilarTitle;
+
+  /// No description provided for @productSimilarJoinGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入规格组'**
+  String get productSimilarJoinGroup;
+
+  /// No description provided for @productSimilarOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看'**
+  String get productSimilarOpen;
+
+  /// No description provided for @productSimilarAppendBarcode.
+  ///
+  /// In zh, this message translates to:
+  /// **'追加条码'**
+  String get productSimilarAppendBarcode;
+
+  /// No description provided for @productSimilarMerge.
+  ///
+  /// In zh, this message translates to:
+  /// **'合并'**
+  String get productSimilarMerge;
+
+  /// No description provided for @productSimilarBarcodeAppended.
+  ///
+  /// In zh, this message translates to:
+  /// **'条码已追加'**
+  String get productSimilarBarcodeAppended;
+
+  /// No description provided for @productSpecGroupManage.
+  ///
+  /// In zh, this message translates to:
+  /// **'商品规格组'**
+  String get productSpecGroupManage;
+
+  /// No description provided for @productSpecGroupCreate.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建规格组'**
+  String get productSpecGroupCreate;
+
+  /// No description provided for @productSpecGroupName.
+  ///
+  /// In zh, this message translates to:
+  /// **'规格组名称'**
+  String get productSpecGroupName;
+
+  /// No description provided for @productSpecGroupIngredient.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联原料'**
+  String get productSpecGroupIngredient;
+
+  /// No description provided for @productSpecGroupEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有规格组'**
+  String get productSpecGroupEmpty;
+
+  /// No description provided for @productSpecGroupMemberCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个规格'**
+  String productSpecGroupMemberCount(int count);
+
+  /// No description provided for @productSpecGroupEditNutrition.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑共享营养'**
+  String get productSpecGroupEditNutrition;
+
+  /// No description provided for @productSpecGroupDelete.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除规格组'**
+  String get productSpecGroupDelete;
+
+  /// No description provided for @productSpecGroupDeleteConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定删除规格组「{name}」？'**
+  String productSpecGroupDeleteConfirm(String name);
+
+  /// No description provided for @productSpecGroupCreated.
+  ///
+  /// In zh, this message translates to:
+  /// **'规格组已创建'**
+  String get productSpecGroupCreated;
+
+  /// No description provided for @productSpecGroupDeleted.
+  ///
+  /// In zh, this message translates to:
+  /// **'规格组已删除'**
+  String get productSpecGroupDeleted;
+
+  /// No description provided for @productSpecGroupNoComparablePrice.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法按 kg/L 折算'**
+  String get productSpecGroupNoComparablePrice;
+
+  /// No description provided for @productSpecGroupPickProduct.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择商品（自动带入名称/营养）'**
+  String get productSpecGroupPickProduct;
+
+  /// No description provided for @productSpecGroupEdit.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑规格组'**
+  String get productSpecGroupEdit;
+
+  /// No description provided for @productSpecGroupUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'规格组已更新'**
+  String get productSpecGroupUpdated;
 }
 
 class _AppLocalizationsDelegate
