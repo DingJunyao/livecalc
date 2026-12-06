@@ -436,7 +436,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   ) async {
     final l10n = AppLocalizations.of(context);
     if (!mounted) return;
-    final merchants = ref.read(merchantListProvider).items;
+    final merchants = await loadEditScreenMerchants();
+    if (!mounted) return;
     final result = await context.push<PriceRecordFormResult>(
       '/prices/record/edit',
       extra: PriceRecordFormArguments(

@@ -73,10 +73,12 @@ class _PriceListScreenState extends ConsumerState<PriceListScreen> {
   /// 打开编辑页，保存后局部更新对应记录。
   /// 不调 loadRecords 以保留滚动位置。
   Future<void> _openEditRecord(PriceRecord r) async {
+    final merchants = await loadEditScreenMerchants();
+    if (!mounted) return;
     final result = await context.push<PriceRecordFormResult>(
       '/prices/record/edit',
       extra: PriceRecordFormArguments(
-        merchants: ref.read(merchantListProvider).items,
+        merchants: merchants,
         fixedProductId: r.productId,
         fixedProductName: r.productName,
         initialPrice: r.price,
@@ -94,11 +96,8 @@ class _PriceListScreenState extends ConsumerState<PriceListScreen> {
       // 反查不到（如商家未加载）则 merchantName 为 null，卡片暂显「未知商家」。
       String? merchantName;
       if (result.merchantId != null) {
-        final m = ref
-            .read(merchantListProvider)
-            .items
-            .where((m) => m.id == result.merchantId)
-            .firstOrNull;
+        final m =
+            merchants.where((m) => m.id == result.merchantId).firstOrNull;
         merchantName = m?.name;
       }
       final ok = await ref.read(priceListProvider.notifier).updateRecord(

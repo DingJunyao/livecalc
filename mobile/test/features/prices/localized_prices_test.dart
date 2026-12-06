@@ -542,11 +542,6 @@ Future<void> _pumpForm(
         productRepository: productRepo,
       ),
     ),
-    overrides: [
-      merchantListProvider.overrideWith(
-        (ref) => MerchantListNotifier(_FakeMerchantRepository()),
-      ),
-    ],
     size: const Size(900, 2200),
   );
   await tester.tap(find.text('Open'));

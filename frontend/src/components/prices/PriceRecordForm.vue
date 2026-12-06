@@ -150,6 +150,7 @@ import { useUserUnits } from '@/composables/useUserUnits'
 const { priceUnitName } = useUserUnits()
 import { ref, reactive, watch, computed, onMounted } from 'vue'
 import { api } from '@/api'
+import { fetchAllMerchants } from '@/api/merchants'
 import type { PriceRecord } from '@/types'
 import { getLocalDateString } from '@/utils/timezone'
 import { loadCurrencies, formatMoney } from '@/utils/currency'
@@ -278,8 +279,7 @@ const loadEntityUnits = async (productId: number | null) => {
 
 const loadMerchants = async () => {
   try {
-    const res = await api.get('/merchants', { params: { limit: 100 } })
-    merchants.value = (res as any).items || []
+    merchants.value = (await fetchAllMerchants()) as typeof merchants.value
   } catch {
     merchants.value = []
   }

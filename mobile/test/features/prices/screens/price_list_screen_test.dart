@@ -1,7 +1,12 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:com_a4ding_livecalc/core/api/api_client.dart';
 import 'package:com_a4ding_livecalc/features/merchants/providers/merchant_provider.dart';
 import 'package:com_a4ding_livecalc/features/merchants/repositories/merchant_repository.dart';
 import 'package:com_a4ding_livecalc/features/prices/models/price_record.dart';
@@ -78,6 +83,51 @@ class _FakeMerchantRepository extends MerchantRepository {
   }
 }
 
+/// 编辑页打开前会经 MerchantRepository().fetchAll() 拉商家，
+/// 测试环境装上本地 adapter 应答（与 localized_prices_test 同模式）。
+class _EditMerchantsApiAdapter implements HttpClientAdapter {
+  const _EditMerchantsApiAdapter();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.path.endsWith('/merchants')) {
+      return _json({'items': <Object>[], 'total': 0});
+    }
+    return _json(const <String, Object>{});
+  }
+
+  ResponseBody _json(Object data) => ResponseBody.fromString(
+        jsonEncode(data),
+        200,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
+
+  @override
+  void close({bool force = false}) {}
+}
+
+void _installMerchantsAdapter() {
+  final api = ApiClient.instance;
+  api.updateBaseUrl('https://example.test');
+  final dio = api.dio;
+  final original = dio.httpClientAdapter;
+  const storageChannel =
+      MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(storageChannel, (_) async => null);
+  dio.httpClientAdapter = const _EditMerchantsApiAdapter();
+  addTearDown(() => dio.httpClientAdapter = original);
+  addTearDown(() => TestDefaultBinaryMessengerBinding
+      .instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(storageChannel, null));
+}
+
 PriceRecord _seedRecord({
   int id = 1,
   int productId = 10,
@@ -109,6 +159,7 @@ void main() {
     WidgetTester tester, {
     _FakePriceRepository? repo,
   }) async {
+    _installMerchantsAdapter();
     final priceRepo = repo ?? _FakePriceRepository();
     final router = GoRouter(
       initialLocation: '/prices',

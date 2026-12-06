@@ -9,7 +9,7 @@ import 'package:go_router/go_router.dart';
 import '../../../shared/screens/price_record_edit_screen.dart'
     show priceRecordUnits;
 import '../../merchants/models/merchant.dart';
-import '../../merchants/providers/merchant_provider.dart';
+import '../../merchants/repositories/merchant_repository.dart';
 import '../../products/models/product.dart';
 import '../../products/repositories/product_repository.dart';
 import '../../products/screens/product_form_screen.dart'
@@ -43,6 +43,7 @@ class PriceRecordFormScreen extends ConsumerStatefulWidget {
   /// 测试注入，缺省用真实 repository。
   final PriceRepository? priceRepository;
   final ProductRepository? productRepository;
+  final MerchantRepository? merchantRepository;
   final PriceRecordFormPrefill? prefill;
   final Future<String?> Function(BuildContext context)? scanner;
 
@@ -64,6 +65,7 @@ class PriceRecordFormScreen extends ConsumerStatefulWidget {
     super.key,
     this.priceRepository,
     this.productRepository,
+    this.merchantRepository,
     this.prefill,
     this.scanner,
     this.unitNamesLoader,
@@ -80,6 +82,9 @@ class PriceRecordFormScreen extends ConsumerStatefulWidget {
 class _PriceRecordFormScreenState extends ConsumerState<PriceRecordFormScreen> {
   late final PriceRepository _priceRepo;
   late final ProductRepository _productRepo;
+  late final MerchantRepository _merchantRepo;
+  /// 商家下拉候选（翻页取全，见 [MerchantRepository.fetchAll]）
+  List<Merchant> _merchants = const [];
   final _nameController = TextEditingController();
   final _priceController = TextEditingController();
   final _quantityController = TextEditingController(text: '1');
@@ -123,32 +128,13 @@ class _PriceRecordFormScreenState extends ConsumerState<PriceRecordFormScreen> {
     _nameController.text = widget.prefill?.product?.name ?? '';
     _priceRepo = widget.priceRepository ?? PriceRepository();
     _productRepo = widget.productRepository ?? ProductRepository();
+    _merchantRepo = widget.merchantRepository ?? MerchantRepository();
     // 会话记忆：商家 + 计入支出（对齐 web 端 sessionStorage，同一会话内保持）
     final memory = ref.read(priceRecordSessionMemoryProvider);
     _merchantId = memory.merchantId;
     _isPurchase = memory.isPurchase;
-    // 商家列表可能已加载，也可能稍后才加载；两种情况都回填商家名到输入框
-    if (_merchantId != null) {
-      final m = ref
-          .read(merchantListProvider)
-          .items
-          .where((m) => m.id == _merchantId)
-          .firstOrNull;
-      if (m != null) {
-        _merchantController.text = m.name;
-        _applyMerchantCurrency(m);
-      }
-    }
-    ref.listenManual<MerchantListState>(merchantListProvider, (previous, next) {
-      if (!mounted || _merchantId == null) return;
-      final m = next.items.where((m) => m.id == _merchantId).firstOrNull;
-      if (m == null) return;
-      if (_merchantController.text.isEmpty) _merchantController.text = m.name;
-      if (_currencyTouched) return;
-      setState(() => _applyMerchantCurrency(m));
-    });
-    // 构建阶段内写 provider 会抛异常，微任务延后（对齐 price_list_screen 惯例）
-    Future.microtask(() => ref.read(merchantListProvider.notifier).load());
+    // 构建阶段内发起网络请求会抛异常，微任务延后（对齐 price_list_screen 惯例）
+    Future.microtask(_loadMerchants);
     _loadCurrencies();
     _ensureGlobalUnits();
     final prefillProduct = widget.prefill?.product;
@@ -176,6 +162,24 @@ class _PriceRecordFormScreenState extends ConsumerState<PriceRecordFormScreen> {
     if (code == null || code.isEmpty) return;
     _currency = code;
     _currencySymbol = currencySymbol(code);
+  }
+
+  /// 商家下拉取全量：按 total 翻页取全，避免只拿第一页截断老店。
+  /// 加载完成后回填会话记忆里的商家名并同步其币种。
+  Future<void> _loadMerchants() async {
+    try {
+      final list = await _merchantRepo.fetchAll();
+      if (!mounted) return;
+      setState(() => _merchants = list);
+      if (_merchantId == null) return;
+      final m = list.where((m) => m.id == _merchantId).firstOrNull;
+      if (m == null) return;
+      if (_merchantController.text.isEmpty) _merchantController.text = m.name;
+      if (_currencyTouched) return;
+      setState(() => _applyMerchantCurrency(m));
+    } on Exception {
+      // 拉取失败不阻塞表单：商家可手输名称，merchantId 留空
+    }
   }
 
   Future<void> _loadCurrencies() async {
@@ -496,7 +500,7 @@ class _PriceRecordFormScreenState extends ConsumerState<PriceRecordFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final merchants = ref.watch(merchantListProvider).items;
+    final merchants = _merchants;
     final savePosition = ref.watch(saveButtonPositionProvider);
 
     return Stack(

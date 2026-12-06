@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:com_a4ding_livecalc/features/merchants/models/merchant.dart';
-import 'package:com_a4ding_livecalc/features/merchants/providers/merchant_provider.dart';
 import 'package:com_a4ding_livecalc/features/merchants/repositories/merchant_repository.dart';
 import 'package:com_a4ding_livecalc/features/prices/models/price_record.dart';
 import 'package:com_a4ding_livecalc/features/prices/screens/price_record_form_screen.dart';
@@ -133,6 +132,35 @@ class _FakeMerchantRepository extends MerchantRepository {
   }
 }
 
+/// 首页放满 100 家、老店排第 101 位的分页仓库（复现截断场景）。
+class _PagedMerchantRepository extends MerchantRepository {
+  final List<String> calls = [];
+
+  @override
+  Future<MerchantPage> search({
+    String? search,
+    bool includeClosed = false,
+    bool noPrice = false,
+    bool includeOtherRegions = false,
+    int skip = 0,
+    int limit = 20,
+  }) async {
+    calls.add('skip=$skip,limit=$limit');
+    if (skip == 0) {
+      return MerchantPage(
+        items: [
+          for (var i = 0; i < 100; i++) Merchant(id: i, name: '新店$i'),
+        ],
+        total: 101,
+      );
+    }
+    return const MerchantPage(
+      items: [Merchant(id: 1001, name: '苏果超市明发江湾新城店')],
+      total: 101,
+    );
+  }
+}
+
 /// 表单页必须经 push 进入（保存时 pop 返回结果），用宿主按钮模拟。
 class _FormHost extends StatelessWidget {
   final PriceRecordFormScreen form;
@@ -183,6 +211,7 @@ void main() {
     WidgetTester tester, {
     _FakePriceRepository? priceRepo,
     ProductRepository? productRepo,
+    MerchantRepository? merchantRepo,
     PriceRecordFormPrefill? prefill,
     Future<String?> Function(BuildContext)? scanner,
     Future<List<String>> Function(int productId, int? ingredientId)?
@@ -200,13 +229,6 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(ProviderScope(
-      overrides: [
-        merchantListProvider.overrideWith(
-          (ref) => MerchantListNotifier(
-            _FakeMerchantRepository(merchantCurrency: merchantCurrency),
-          ),
-        ),
-      ],
       // 裸 Scaffold 在测试环境缺 Directionality，需 MaterialApp 包裹
       // （与本仓库其他页面测试一致）。
       child: MaterialApp(
@@ -217,6 +239,8 @@ void main() {
           form: PriceRecordFormScreen(
             priceRepository: priceRepo ?? _FakePriceRepository(),
             productRepository: productRepo ?? _FakeProductRepository(const []),
+            merchantRepository:
+                merchantRepo ?? _FakeMerchantRepository(merchantCurrency: merchantCurrency),
             prefill: prefill,
             scanner: scanner,
             unitNamesLoader: unitNamesLoader,
@@ -608,6 +632,39 @@ void main() {
     expect(find.text('便利店'), findsNothing);
   });
 
+  testWidgets('商家翻页取全：首页放满 100 家时第 101 位的店也在下拉里', (tester) async {
+    // 回归：表单此前只读商家列表第一页（20 条，按创建时间倒序），
+    // 「苏果超市明发江湾新城店」等老店排在第 20 名之后而从下拉里消失。
+    final priceRepo = _FakePriceRepository();
+    final merchantRepo = _PagedMerchantRepository();
+    await pumpForm(
+      tester,
+      priceRepo: priceRepo,
+      merchantRepo: merchantRepo,
+    );
+
+    final merchantField = find.descendant(
+      of: find.byWidgetPredicate((w) => w is Autocomplete<Merchant>),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(merchantField, '苏果');
+    await tester.pumpAndSettle();
+    expect(find.text('苏果超市明发江湾新城店'), findsOneWidget);
+    // 浮层随焦点存在，先选中商家再填其它字段
+    await tester.tap(find.text('苏果超市明发江湾新城店'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.widgetWithText(TextField, '商品名称'), '番茄');
+    await tester.enterText(find.widgetWithText(TextField, '价格'), '2.5');
+    await tester.tap(find.widgetWithText(TextButton, '保存'));
+    await tester.pumpAndSettle();
+
+    expect(priceRepo.createCount, 1);
+    expect(priceRepo.lastMerchantId, 1001);
+    // 第二页 1 条 < 单页上限 100 → 取全即停，不发起第三页
+    expect(merchantRepo.calls, ['skip=0,limit=100', 'skip=100,limit=100']);
+  });
+
   testWidgets('选中商家后保存，携带 merchantId', (tester) async {
     final repo = _FakePriceRepository();
     await pumpForm(tester, priceRepo: repo);
@@ -939,6 +996,7 @@ void main() {
             priceRepository: _FakePriceRepository(),
             // 恒返回空：任何搜索都无命中
             productRepository: _FakeProductRepository(const []),
+            merchantRepository: _FakeMerchantRepository(),
           ),
         ),
         GoRoute(
@@ -952,11 +1010,6 @@ void main() {
     );
 
     await tester.pumpWidget(ProviderScope(
-      overrides: [
-        merchantListProvider.overrideWith(
-          (ref) => MerchantListNotifier(_FakeMerchantRepository()),
-        ),
-      ],
       child: MaterialApp.router(
         locale: const Locale('zh', 'CN'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,

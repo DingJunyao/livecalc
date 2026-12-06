@@ -70,6 +70,32 @@ class MerchantRepository {
     return MerchantPage(items: items, total: total);
   }
 
+  /// 拉取全部商家（按 total 翻页取全，单页用后端上限 100，最多 10 页兜底）。
+  ///
+  /// 后端按 `created_at` 倒序分页返回，表单类页面的商家下拉需要完整列表，
+  /// 只取一页会截断较早创建的店（记价表单曾因此漏掉第 20 名之后的
+  /// 「苏果超市明发江湾新城店」「美道家梦之城店」）。
+  Future<List<Merchant>> fetchAll({bool includeClosed = false}) async {
+    const pageSize = 100;
+    final out = <Merchant>[];
+    var skip = 0;
+    for (var i = 0; i < 10; i++) {
+      final page = await search(
+        includeClosed: includeClosed,
+        skip: skip,
+        limit: pageSize,
+      );
+      out.addAll(page.items);
+      if (page.items.isEmpty ||
+          page.items.length < pageSize ||
+          out.length >= page.total) {
+        break;
+      }
+      skip += pageSize;
+    }
+    return out;
+  }
+
   Future<Merchant> getMerchant(int id) async {
     final response = await _client.dio.get('/merchants/$id');
     return Merchant.fromJson(response.data as Map<String, dynamic>);

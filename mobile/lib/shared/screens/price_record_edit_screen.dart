@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/i18n/app_formatters.dart';
 import '../../core/layout/shell_app_bar.dart';
 import '../../features/merchants/models/merchant.dart';
+import '../../features/merchants/repositories/merchant_repository.dart';
 import '../../features/prices/repositories/price_repository.dart';
 import '../../features/products/models/product.dart';
 import '../../features/products/repositories/product_repository.dart';
@@ -96,6 +97,19 @@ class PriceRecordFormArguments {
     this.initialNotes,
     this.initialCurrency,
   });
+}
+
+/// 编辑页商家候选：翻页取全（只取一页会截断较早创建的店，
+/// 「苏果超市明发江湾新城店」曾因此从下拉里消失）；失败返回空列表，
+/// 不阻塞打开编辑页。
+Future<List<Merchant>> loadEditScreenMerchants({
+  MerchantRepository? repository,
+}) async {
+  try {
+    return await (repository ?? MerchantRepository()).fetchAll();
+  } on Exception {
+    return const [];
+  }
 }
 
 /// 编辑/记录价格全屏页（对齐新增页 [PriceRecordFormScreen] 的字段顺序与样式：

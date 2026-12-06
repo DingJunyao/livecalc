@@ -146,6 +146,7 @@ import { useUserUnits } from '@/composables/useUserUnits'
 const { priceUnitName } = useUserUnits()
 import { ref, computed, watch, nextTick } from 'vue'
 import { api } from '@/api'
+import { fetchAllMerchants } from '@/api/merchants'
 import { getErrorMessage } from '@/utils/errorHandler'
 import { getLocalDateTimeString, formatToLocalDateTimeShort } from '@/utils/timezone'
 import { loadCurrencies, formatMoney } from '@/utils/currency'
@@ -321,8 +322,7 @@ const saveSessionMemory = () => {
 
 const loadMerchants = async () => {
   try {
-    const response = await api.get('/merchants', { params: { limit: 100 } })
-    merchantOptions.value = response.items || []
+    merchantOptions.value = (await fetchAllMerchants()) as Merchant[]
     await applyMerchantCurrency(form.value.merchant_id)
   } catch (e: any) {
     console.error('Failed to load merchants', e)
