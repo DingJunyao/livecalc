@@ -32,3 +32,5 @@ build/CMakeFiles/
 
 # 编辑器/智能体临时计划文件（本地产物，不入库）
 .zcode/plans/
+
+.qoder

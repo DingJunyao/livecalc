@@ -313,6 +313,8 @@ iOS App 图标 Liquid Glass（Icon Composer `.icon`：logo.svg 提取字形 + �
 移动端粘贴导入「手动匹配填错后无法修改」（matched 行 InkWell 被 `status == unmatched` 限定不可展开，web 端 `openEditor` 无状态限制可随时重选；改 matched/unmatched 均可展开 + 箭头常显，三分支选择整体覆写、取消保留原匹配）：详见 [BUGFIX_移动端粘贴导入匹配后无法改绑.md](agent_doc/BUGFIX_移动端粘贴导入匹配后无法改绑.md)
 记价新增/编辑页商家下拉截断（移动端记价表单读 `merchantListProvider` 只拉第一页 20 条 → 第 21/28 名的「苏果超市明发江湾新城店」「美道家梦之城店」消失；编辑页三个调用方传同一份第一页列表；`MerchantRepository.fetchAll` 按 total 翻页取全 + `loadEditScreenMerchants` 失败兜底；web 三处 `limit:100` 单页收敛到 `fetchAllMerchants()`，QuickFillView 内联循环同步收敛）：详见 [BUGFIX_记价商家下拉截断.md](agent_doc/BUGFIX_记价商家下拉截断.md)
 
+对比页热力图满高到页面底端（`HeatMapCanvas` 新增 `fill` prop：**文档坐标量测**（rect.top+scrollY，免疫切 tab 遗留滚动位——视口坐标会把可用高度量大、48px 滚动条根因）+ floor + resize 时 invalidateSize+重 fit；heatmap tab 激活时容器去 `pb-8`（!important 高优先级覆盖，弃负 margin hack——会被 v-window overflow:hidden 裁底）；nextTick 溢出自校正兜底；篮子说明叠放地图左下角，右下角图例）：详见 [FEATURE_热力图满高视口.md](agent_doc/FEATURE_热力图满高视口.md)
+
 上架合规与提交材料（App Store / Google Play / 中国区准入：账号注销、隐私政策与注册同意勾选、明文流量收敛、审核备注模板与材料清单）：详见 [STORE_SUBMISSION.md](agent_doc/STORE_SUBMISSION.md)
 后端/管理端合规运维（管理端配置逐项合规对照、高风险「谨慎提供」清单、日志与备份义务、国区专项、只读自检 SQL、移动端配合项）：详见 [COMPLIANCE_ADMIN_GUIDE.md](agent_doc/COMPLIANCE_ADMIN_GUIDE.md)
 

@@ -7,7 +7,7 @@
       <CalcContextMenu />
     </template>
   </v-app-bar>
-  <v-container fluid class="pa-4 pb-8">
+  <v-container fluid class="pa-4 pb-8" :class="{ 'compare-heatmap-active': tab === 'heatmap' }">
     <v-tabs v-model="tab" density="comfortable" color="primary">
       <v-tab value="overview">{{ t('compare.tabOverview') }}</v-tab>
       <v-tab value="prices">{{ t('compare.tabPrices') }}</v-tab>
@@ -382,16 +382,18 @@
         <div v-if="heatmapLoading" class="text-center py-8">
           <v-progress-circular indeterminate size="24" />
         </div>
-        <HeatMapCanvas
-          v-else-if="regionIds.length >= 1"
-          :items="heatmapItems"
-          :buckets="heatmapBuckets"
-          :mode="heatmapMode"
-          :empty-text="t('compare.heatmapEmpty')"
-          class="mb-2"
-        />
-        <div v-if="heatmapData?.basket_size" class="text-caption text-medium-emphasis">
-          {{ t('compare.basketNote', { count: heatmapData.basket_size }) }}
+        <div v-else-if="regionIds.length >= 1" class="heatmap-fill-wrap">
+          <HeatMapCanvas
+            :items="heatmapItems"
+            :buckets="heatmapBuckets"
+            :mode="heatmapMode"
+            :empty-text="t('compare.heatmapEmpty')"
+            fill
+          />
+          <!-- 篮子说明叠放在地图左下角（右下角是图例），避免被满高地图顶出首屏 -->
+          <div v-if="heatmapData?.basket_size" class="heatmap-basket-note text-caption text-medium-emphasis">
+            {{ t('compare.basketNote', { count: heatmapData.basket_size }) }}
+          </div>
         </div>
       </v-tabs-window-item>
     </v-tabs-window>
@@ -1064,5 +1066,25 @@ const heatmapBuckets = computed(() => heatmapData.value?.buckets || null)
 }
 .region-summary-lowest {
   border-color: rgb(var(--v-theme-success));
+}
+.heatmap-fill-wrap {
+  position: relative;
+}
+/* 热力图满高：去掉容器 pb-8（Vuetify 工具类自带 !important，需更高优先级覆盖），
+   否则 32px 内边距垫在满高地图下方把页面顶出滚动条 */
+.v-container.compare-heatmap-active {
+  padding-bottom: 0 !important;
+}
+.heatmap-basket-note {
+  position: absolute;
+  bottom: 12px;
+  inset-inline-start: 12px;
+  z-index: 500;
+  max-width: min(60%, 420px);
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 8px;
+  padding: 6px 10px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
 }
 </style>

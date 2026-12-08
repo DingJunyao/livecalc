@@ -1,6 +1,6 @@
 <template>
   <div class="heatmap-canvas">
-    <div ref="mapEl" class="heatmap-map" />
+    <div ref="mapEl" class="heatmap-map" :style="mapStyle" />
     <!-- 底图切换（右上角；与商家地图同一份 map-config，可用底图 ≤1 时隐藏） -->
     <div v-if="availableEngines.length > 1" class="heatmap-engine-switch">
       <v-btn-group density="compact" divided>
@@ -42,7 +42,7 @@
 // 底图切换：与商家地图同一份 /merchants/map-config（enabled + default + key）。
 // 百度瓦片需要 Baidu CRS（与标准 CRS 不同），故切底图直接重建整个地图实例；
 // 商家坐标存 WGS84，按底图坐标系换算后再落点（gcj02/bd09），与商家地图同口径。
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import L from 'leaflet'
 import 'leaflet.chinatmsproviders'
@@ -80,6 +80,8 @@ const props = withDefaults(defineProps<{
   mode?: 'item' | 'overall'
   /** 底图瓦片：osm | amap */
   engine?: 'osm' | 'amap'
+  /** 高度延伸到视口底部（默认固定 420px） */
+  fill?: boolean
 }>(), {
   items: () => [],
   buckets: null,
@@ -87,6 +89,7 @@ const props = withDefaults(defineProps<{
   emptyText: '',
   mode: 'item',
   engine: 'osm',
+  fill: false,
 })
 
 const { t } = useI18n()
@@ -96,6 +99,45 @@ const mapEl = ref<HTMLDivElement | null>(null)
 let map: L.Map | null = null
 let tileLayers: L.TileLayer[] = []
 let markerGroup: L.LayerGroup | null = null
+
+// ---- 视口填充高度（fill 模式：地图延伸到视口底部） ----
+const fillHeight = ref<number | null>(null)
+const mapStyle = computed(() =>
+  fillHeight.value != null ? { height: `${fillHeight.value}px` } : undefined)
+
+let fillSeq = 0
+
+async function updateFillHeight() {
+  if (!props.fill || !mapEl.value) return
+  const seq = ++fillSeq
+  // 文档坐标量测：rect.top 是视口相对值，切 tab 时带着上一个 tab 的滚动位
+  // 会把可用高度量大、地图超高把页面顶出滚动条
+  const top = mapEl.value.getBoundingClientRect().top + window.scrollY
+  const available = window.innerHeight - top
+  const clamped = available < 300
+  fillHeight.value = Math.floor(Math.max(available, 300))
+  if (clamped) return
+  await nextTick()
+  if (seq !== fillSeq) return
+  // 兜底：地图下方若仍有未知占位，按实际溢出量收缩（宁可底边留缝也不出滚动条）
+  const overflow = document.documentElement.scrollHeight - window.innerHeight
+  if (overflow > 0) {
+    fillHeight.value = Math.max(300, fillHeight.value - overflow)
+    if (map) {
+      map.invalidateSize()
+      renderMarkers()
+    }
+  }
+}
+
+function onWindowResize() {
+  const prev = fillHeight.value
+  updateFillHeight()
+  if (fillHeight.value !== prev && map) {
+    map.invalidateSize()
+    renderMarkers()
+  }
+}
 
 // ---- 底图切换 ----
 const availableEngines = ref<MapEngineType[]>([])
@@ -256,13 +298,16 @@ function initMap() {
   renderMarkers()
 }
 
-// 先取底图配置再初始化（默认底图可能不是 OSM）；取配置失败也会走默认 OSM
+// 先量测 fill 高度，再取底图配置并初始化（默认底图可能不是 OSM）；取配置失败也会走默认 OSM
 onMounted(async () => {
+  updateFillHeight()
+  window.addEventListener('resize', onWindowResize)
   await loadMapConfig()
   initMap()
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', onWindowResize)
   destroyMap()
 })
 
