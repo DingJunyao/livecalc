@@ -376,8 +376,11 @@ Future<void> _showSaveButtonPositionDialog(
   final current = ref.read(saveButtonPositionProvider);
   final l10n = AppLocalizations.of(context);
   // 弹层挂在根导航上，拿不到壳层的 DuoLayoutScope → 先在这里判断是不是 Duo。
+  // 与壳层 _isDuo 同口径：普通 iPhone 真机上报的遮挡区/侧别不可靠，必须先过
+  // 屏幕比例闸门，否则非 Duo 设备也会看到「保存按钮固定在侧边栏」的提示。
   final duoInfo = DuoLayoutScope.infoOf(context);
   final isDuo = duoInfo != null &&
+      isFoldableScreenShape(MediaQuery.sizeOf(context)) &&
       (duoInfo.hasDuoCluster || duoInfo.edge != VerticalBarEdge.unspecified);
   final selected = await showDialog<SaveButtonPosition>(
     context: context,

@@ -542,10 +542,17 @@ void main() {
   });
 
   // 保存按钮位置对话框：Duo 上多一句「有侧边栏时总在侧边栏上部分」。
+  // 是否 Duo = 折叠屏比例（isFoldableScreenShape）+ Duo 信号，与壳层 _isDuo 同口径：
+  // mediaQuery 尺寸也要给对——普通 iPhone 真机可能上报角状遮挡区（能过簇过滤），
+  // 靠比例闸门挡住，否则非 Duo 设备也会看到提示。
   Future<void> pumpProfileWithDialog(
     WidgetTester tester, {
-    required bool duo,
+    required DuoLayoutInfo layout,
+    required Size size,
   }) async {
+    tester.view.physicalSize = Size(size.width * 3, size.height * 3);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
     notifier.state = const AuthState(
       status: AuthStatus.authenticated,
       user: User(id: 1, username: 'alice', email: 'a@test.com'),
@@ -553,19 +560,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [authProvider.overrideWith((ref) => notifier)],
       child: DuoLayoutScope(
-        // 展开竖屏实测遮挡区：右上状态簇 144×82（有遮挡区即视为 Duo）
-        layout: duo
-            ? const DuoLayoutInfo(
-                width: 669,
-                height: 951,
-                occlusions: [Rect.fromLTRB(525, 0, 669, 82)],
-              )
-            // 非 Duo：普通 iPhone 上报的整条状态栏（402×54）不能被当成 Duo 簇
-            : const DuoLayoutInfo(
-                width: 402,
-                height: 874,
-                occlusions: [Rect.fromLTRB(0, 0, 402, 54)],
-              ),
+        layout: layout,
         railWidth: 0,
         child: const MaterialApp(
           locale: Locale('zh', 'CN'),
@@ -583,19 +578,48 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  const duoRailNote = '如果显示了侧边栏，则无论选哪项，保存按钮都固定在侧边栏上部分。';
+
   testWidgets('保存按钮位置（Duo）：提示有侧边栏时总在侧边栏上部分', (tester) async {
-    await pumpProfileWithDialog(tester, duo: true);
-    expect(
-      find.text('如果显示了侧边栏，则无论选哪项，保存按钮都固定在侧边栏上部分。'),
-      findsOneWidget,
+    // 内屏展开竖屏 669×951（比例 0.70）+ 展开竖屏实测右上状态簇 144×82。
+    await pumpProfileWithDialog(
+      tester,
+      size: const Size(669, 951),
+      layout: const DuoLayoutInfo(
+        width: 669,
+        height: 951,
+        occlusions: [Rect.fromLTRB(525, 0, 669, 82)],
+      ),
     );
+    expect(find.text(duoRailNote), findsOneWidget);
   });
 
-  testWidgets('保存按钮位置（非 Duo）：不显示该提示', (tester) async {
-    await pumpProfileWithDialog(tester, duo: false);
-    expect(
-      find.text('如果显示了侧边栏，则无论选哪项，保存按钮都固定在侧边栏上部分。'),
-      findsNothing,
+  testWidgets('保存按钮位置（非 Duo 整条状态栏）：不显示该提示', (tester) async {
+    // iPhone 18 Pro 模拟器形态：整条状态栏 402×54 上报为遮挡区（会被簇过滤掉）。
+    await pumpProfileWithDialog(
+      tester,
+      size: const Size(402, 874),
+      layout: const DuoLayoutInfo(
+        width: 402,
+        height: 874,
+        occlusions: [Rect.fromLTRB(0, 0, 402, 54)],
+      ),
     );
+    expect(find.text(duoRailNote), findsNothing);
+  });
+
+  testWidgets('保存按钮位置（非 Duo 真机角状遮挡区）：不显示该提示', (tester) async {
+    // 普通 iPhone 真机可能上报角状遮挡区（右上 144×82 能过簇过滤），
+    // 但屏幕比例 402/874≈0.46 不像折叠屏 → 比例闸门必须把它挡住。
+    await pumpProfileWithDialog(
+      tester,
+      size: const Size(402, 874),
+      layout: const DuoLayoutInfo(
+        width: 402,
+        height: 874,
+        occlusions: [Rect.fromLTRB(258, 0, 402, 82)],
+      ),
+    );
+    expect(find.text(duoRailNote), findsNothing);
   });
 }
