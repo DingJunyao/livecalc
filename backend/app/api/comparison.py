@@ -407,6 +407,8 @@ async def comparison_summary(
 
     篮子 = 基准项（region_ids 第一个）近一年有记录的商品；物价指数 =
     各项对篮子商品的「单价比率（项价 / 基准价）」中位数 × 100。
+    趋势 = **所有对比项都有记录**的共同商品日均价（无 30 天上限、前向携带），
+    与指数同一逐商品口径，保证图表排序与指数一致。
     项可为地区或自定义计算范围（s<id>，范围内子树并集）。
     """
     try:
@@ -431,9 +433,11 @@ async def comparison_summary(
         base_data = _region_price_data(db, base_spec, basket_pids, tz)
 
         items: List[RegionSummaryItem] = []
+        region_data: List[_RegionPriceData] = []
         for idx, item in enumerate(compare_items):
             spec = item["spec"]
             data = base_data if idx == 0 else _region_price_data(db, spec, basket_pids, tz)
+            region_data.append(data)
             ratios = [
                 data.prices[pid] / base_data.prices[pid]
                 for pid in basket_pids
@@ -448,7 +452,6 @@ async def comparison_summary(
                 ProductRecord.price.isnot(None),
             )
             record_count, entity_count = apply_region_filter(count_q, db, spec).one()
-            trend = _basket_daily_series(data.steps, pw, days, tz)
             items.append(RegionSummaryItem(
                 region_id=item["resp_id"],
                 name=item["name"],
@@ -456,8 +459,27 @@ async def comparison_summary(
                 record_count=record_count,
                 entity_count=entity_count,
                 price_index=price_index,
-                trend=trend,
+                trend=[],
             ))
+
+        # 趋势口径与物价指数对齐：只取**所有对比项都有记录**的共同商品
+        # （无数据的项不参与交集，其自身趋势为空），且不做 30 天参与上限——
+        # 与指数的「最近有记录日当日价」逐商品规则一致。此前各线用各自的新鲜
+        # 子集，商品集合不同会让趋势排序与指数相悖（湖滨全量贵货 vs 浦口
+        # 少量新鲜便宜货 → 指数说浦口更贵、图却显示浦口更便宜）。
+        steps_with_data = [d.steps for d in region_data if d.steps]
+        trend_pids: set = set()
+        if steps_with_data:
+            trend_pids = set.intersection(*(set(s) for s in steps_with_data))
+        for idx, item in enumerate(compare_items):
+            data = region_data[idx]
+            trend: List[float] = []
+            if trend_pids and data.steps:
+                trend = _basket_daily_series(
+                    {pid: data.steps[pid] for pid in trend_pids if pid in data.steps},
+                    pw, days, tz,
+                )
+            items[idx].trend = trend
         return ComparisonSummaryResponse(
             currency=currency,
             base_region_id=base_resp_id,
@@ -471,8 +493,12 @@ async def comparison_summary(
 
 
 def _basket_daily_series(by_pid_day: Dict[int, dict], pw: Dict[int, int], days: int, tz: str) -> List[float]:
-    """篮子日均价：每商品「最近有记录日」均价前向携带 + 30 天参与上限
-    （全部超期放开），按权重加权（与原料迷你图同一走查算法，篮子跨原料）。"""
+    """共同篮子日均价：每商品「最近有记录日」均价前向携带，按权重加权。
+
+    与物价指数同一逐商品取数规则（近一年窗口内最近有记录日当日价，
+    **无 30 天参与上限**）：共同篮子保证各条线商品集合一致、可与指数互相
+    印证；去掉上限后各地区新鲜度差异不再改变线上的商品集合。
+    （与原料迷你图的走查算法同源，差异即上面两点，均为跨地区对比的必要口径。）"""
     today = utc_datetime_to_local_date(datetime.utcnow(), tz)
     window_start = today - timedelta(days=days)
 
@@ -481,32 +507,28 @@ def _basket_daily_series(by_pid_day: Dict[int, dict], pw: Dict[int, int], days: 
         ordered = sorted((d, sum(v) / len(v)) for d, v in by_day.items())
         if not ordered:
             continue
-        per_pid_steps[pid] = [ordered, 0, None, ordered[-1][0] + timedelta(days=INGREDIENT_PRICE_STALE_DAYS)]
+        per_pid_steps[pid] = ordered
     if not per_pid_steps:
         return []
 
     series: List[float] = []
-    cur = max(min(state[0][0][0] for state in per_pid_steps.values()), window_start)
+    cursors = {pid: 0 for pid in per_pid_steps}
+    values: Dict[int, Optional[float]] = {pid: None for pid in per_pid_steps}
+    cur = max(min(ordered[0][0] for ordered in per_pid_steps.values()), window_start)
     while cur <= today:
-        num = den = 0.0          # 30 天内（新鲜）
-        num_all = den_all = 0.0  # 全部（当日全部超期时的放开兜底）
-        for pid, state in per_pid_steps.items():
-            ordered, idx, value, expires_on = state
+        num = den = 0.0
+        for pid, ordered in per_pid_steps.items():
+            idx = cursors[pid]
             while idx < len(ordered) and ordered[idx][0] <= cur:
-                value = ordered[idx][1]
+                values[pid] = ordered[idx][1]
                 idx += 1
-            state[1], state[2] = idx, value
+            cursors[pid] = idx
+            value = values[pid]
             w = pw.get(pid, 50)
             if value is None or w <= 0:
                 continue
-            num_all += value * w
-            den_all += w
-            if cur > expires_on:
-                continue
             num += value * w
             den += w
-        if den <= 0:
-            num, den = num_all, den_all
         if den > 0:
             series.append(round(num / den, 2))
         cur += timedelta(days=1)

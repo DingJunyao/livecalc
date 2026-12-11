@@ -6309,7 +6309,7 @@ abstract class AppLocalizations {
   /// No description provided for @compareBasketNote.
   ///
   /// In zh, this message translates to:
-  /// **'篮子含 {count} 种商品（基准地区近一年有记录）'**
+  /// **'篮子含 {count} 种商品（基准地区近一年有记录；趋势取对比项共同有记录的商品）'**
   String compareBasketNote(Object count);
 
   /// No description provided for @compareBasketTrendTitle.
@@ -6323,6 +6323,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'元/斤'**
   String get compareTrendUnit;
+
+  /// No description provided for @compareTrendUnitJin.
+  ///
+  /// In zh, this message translates to:
+  /// **'斤'**
+  String get compareTrendUnitJin;
 
   /// No description provided for @compareByRegion.
   ///
@@ -6875,6 +6881,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'新建规格组'**
   String get productSpecGroupCreate;
+
+  /// No description provided for @productSpecGroupCreateForHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」还没有规格组，新建后以它作为首个成员'**
+  String productSpecGroupCreateForHint(Object name);
 
   /// No description provided for @productSpecGroupName.
   ///

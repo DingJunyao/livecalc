@@ -35,6 +35,7 @@ import '../../prices/models/price_record.dart';
 import '../../prices/utils/price_trend.dart' show PriceMerchantSeries;
 import '../../prices/screens/price_record_form_screen.dart';
 import '../../products/models/product.dart';
+import '../../products/screens/product_form_screen.dart' show ProductFormResult;
 import '../../recipes/widgets/cost_trend_chart.dart';
 import '../models/ingredient.dart';
 import '../models/ingredient_category.dart';
@@ -713,11 +714,13 @@ class _IngredientDetailScreenState
     IngredientDetailPageNotifier notifier,
     Ingredient ingredient,
   ) async {
-    final saved = await context.push<bool>(
+    // 新增商品页带回的是 ProductFormResult（泛型写 bool 时完成结果会抛类型错误，
+    // 刷新分支永远走不到）
+    final saved = await context.push<ProductFormResult>(
       '/products/new',
       extra: ingredient,
     );
-    if (saved == true && mounted) {
+    if (saved?.saved == true && mounted) {
       await notifier.refreshProducts();
     }
   }

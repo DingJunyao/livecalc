@@ -2407,7 +2407,7 @@
   },
   "comparePriceIndexCaption": "price index",
   "@comparePriceIndexCaption": {},
-  "compareBasketNote": "Basket of {count} products priced in the base region within a year",
+  "compareBasketNote": "Basket of {count} products priced in the base region within a year; the trend uses products recorded in every compared region",
   "@compareBasketNote": {
     "placeholders": {
       "count": {}
@@ -2417,6 +2417,8 @@
   "@compareBasketTrendTitle": {},
   "compareTrendUnit": "¥/jin (500 g)",
   "@compareTrendUnit": {},
+  "compareTrendUnitJin": "jin (500 g)",
+  "@compareTrendUnitJin": {},
   "compareByRegion": "By region",
   "@compareByRegion": {},
   "compareRegionsSuffix": "and {count} regions",
@@ -2609,6 +2611,12 @@
   "@productSpecGroupManage": {},
   "productSpecGroupCreate": "New spec group",
   "@productSpecGroupCreate": {},
+  "productSpecGroupCreateForHint": "\"{name}\" is not in a spec group yet. The new group will start with it as a member.",
+  "@productSpecGroupCreateForHint": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "productSpecGroupName": "Spec group name",
   "@productSpecGroupName": {},
   "productSpecGroupIngredient": "Linked ingredient",

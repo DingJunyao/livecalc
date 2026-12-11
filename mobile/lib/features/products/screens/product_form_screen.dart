@@ -120,6 +120,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   int? _newIngredientCategoryId;
   List<String> _newIngredientAliases = const [];
   bool _barcodeLoading = false;
+  bool _appendingBarcode = false;
   bool _searching = false;
   bool _loading = false;
   bool _saving = false;
@@ -426,21 +427,47 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
   }
 
+  /// 相似商品还没有规格组：先问规格组名称（默认用它自己的名字，可改），以它为
+  /// 初始成员建组。取消返回 null；重名等错误留在对话框里，改名后可直接重试。
+  Future<Map<String, dynamic>?> _createGroupFromSuggestion(
+    Map<String, dynamic> item,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final targetId = item['id'];
+    final ingredientId = item['ingredient_id'];
+    if (targetId is! int || ingredientId is! int) return null;
+    return showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => _SpecGroupNameDialog(
+        title: l10n.productSpecGroupCreate,
+        hintText: l10n.productSpecGroupCreateForHint(
+          (item['name'] ?? '').toString(),
+        ),
+        initialName: (item['name'] ?? '').toString(),
+        nameLabel: l10n.productSpecGroupName,
+        cancelLabel: l10n.commonCancel,
+        confirmLabel: l10n.commonConfirm,
+        fallbackError: l10n.commonSaveFailedRetry,
+        create: (name) => _productRepository.createSpecGroup(
+          name: name,
+          ingredientId: ingredientId,
+          initialProductId: targetId,
+        ),
+      ),
+    );
+  }
+
   Future<void> _applyJoinGroup(Map<String, dynamic> item) async {
     final l10n = AppLocalizations.of(context);
     int? groupId = item['spec_group_id'] is int ? item['spec_group_id'] as int : null;
+    Map<String, dynamic>? createdGroup;
     try {
       if (groupId == null) {
-        final targetId = item['id'];
-        final ingredientId = item['ingredient_id'];
-        if (targetId is! int || ingredientId is! int) return;
-        // 从相似商品建组：把它作为初始成员；当前商品保存时再加入，两个商品同组
-        final group = await _productRepository.createSpecGroup(
-          name: (item['name'] ?? '').toString(),
-          ingredientId: ingredientId,
-          initialProductId: targetId,
-        );
-        groupId = group['id'] is int ? group['id'] as int : null;
+        // 从相似商品建组：名称先问过用户；把它作为初始成员，当前商品保存时再加入，
+        // 两个商品同组。取消则什么都不建
+        createdGroup = await _createGroupFromSuggestion(item);
+        if (createdGroup == null || !mounted) return;
+        groupId = createdGroup['id'] is int ? createdGroup['id'] as int : null;
       }
       if (groupId == null) return;
       if (!mounted) return;
@@ -448,6 +475,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         _specGroupId = groupId;
         _newSpecGroupName = '';
         _newSpecGroupNameController.text = '';
+        // 新组先就地补进下拉：这一帧 value 必须在 items 里，否则
+        // DropdownButtonFormField 直接断言失败（等 _loadSpecGroups 返回就来不及了）
+        if (createdGroup != null &&
+            !_specGroups.any((row) => row['id'] == groupId)) {
+          _specGroups = [..._specGroups, createdGroup];
+        }
       });
       await _loadSpecGroups();
       if (!mounted) return;
@@ -476,22 +509,78 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     }
   }
 
+  /// 表单里「等待归属」的条码：新增态是全部已添加的条码；编辑态只算新加的
+  /// （原有条码已经属于本商品，再追加给别的商品只会撞「条码已存在」）。
+  List<String> _pendingBarcodes() {
+    final own = widget.product?.barcodes ?? const <String>[];
+    final codes = _barcodes.where((code) => !own.contains(code)).toList();
+    final typed = _barcodeController.text.trim();
+    if (typed.isNotEmpty && !codes.contains(typed)) codes.add(typed);
+    return codes;
+  }
+
+  /// 把表单里的条码追加给相似商品——用户确认「这就是同一个商品，只是条码不同」。
+  ///
+  /// 新增态：条码已经归到旧商品上，新增流程到此结束，把旧商品带回给调用方
+  /// （来自记价页时直接回填旧商品）。编辑态：只把已追加的条码从当前表单移走，
+  /// 留在本页继续编辑，否则保存时会拿这个条码再建一次。
   Future<void> _appendBarcodeToSuggestion(Map<String, dynamic> item) async {
-    final code = _barcodes.isNotEmpty ? _barcodes.first : _barcodeController.text.trim();
+    final l10n = AppLocalizations.of(context);
     final targetId = item['id'];
-    if (code.isEmpty || targetId is! int) return;
+    final codes = _pendingBarcodes();
+    if (codes.isEmpty || targetId is! int) return;
+    setState(() => _appendingBarcode = true);
+    var appended = 0;
     try {
-      await _productRepository.addBarcode(targetId, code);
+      for (final code in codes) {
+        await _productRepository.addBarcode(targetId, code);
+        appended++;
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).productSimilarBarcodeAppended)),
+        SnackBar(content: Text(l10n.productSimilarBarcodeAppended)),
       );
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).productMergeFailed)),
-        );
+      if (_isEdit) {
+        setState(() {
+          _appendingBarcode = false;
+          _barcodes.removeWhere(codes.contains);
+          if (codes.contains(_barcodeController.text.trim())) {
+            _barcodeController.clear();
+          }
+        });
+        _scheduleSimilar();
+        return;
       }
+      // 带回旧商品的完整信息（单位 / 关联原料）；读取失败时退回相似商品行里的基本字段
+      var product = Product(
+        id: targetId,
+        name: (item['name'] ?? '').toString(),
+        ingredientId: item['ingredient_id'] is int ? item['ingredient_id'] as int : null,
+      );
+      try {
+        product = await _productRepository.getProduct(targetId);
+      } catch (_) {}
+      if (!mounted) return;
+      Navigator.of(context).pop(
+        ProductFormResult(
+          saved: true,
+          pending: false,
+          message: l10n.productSimilarBarcodeAppended,
+          product: product,
+        ),
+      );
+      return;
+    } catch (error) {
+      // 部分条码已追加成功：把它们从表单移走，重试时只补剩下的
+      if (mounted) {
+        final done = codes.take(appended).toSet();
+        setState(() {
+          _appendingBarcode = false;
+          _barcodes.removeWhere(done.contains);
+        });
+        _showError(_serverErrorDetail(error) ?? l10n.commonSaveFailedRetry);
+      }
+      return;
     }
   }
 
@@ -1455,6 +1544,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                         controller: _barcodeController,
                         initialValue: null,
                         onFieldSubmitted: (_) => _addBarcode(),
+                        // 重建以同步「追加条码」按钮：手输的条码还没归属时按钮才显示
+                        onChanged: (_) => setState(() {}),
                         decoration: InputDecoration(
                           labelText: l10n.productBarcode,
                           border: const OutlineInputBorder(),
@@ -1617,10 +1708,12 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                                         spacing: 4,
                                         runSpacing: 4,
                                         children: [
-                                          if (_barcodes.isNotEmpty)
+                                          if (_pendingBarcodes().isNotEmpty)
                                             TextButton(
-                                              onPressed: () =>
-                                                  _appendBarcodeToSuggestion(item),
+                                              onPressed: _appendingBarcode
+                                                  ? null
+                                                  : () => _appendBarcodeToSuggestion(
+                                                      item),
                                               child: Text(l10n
                                                   .productSimilarAppendBarcode),
                                             ),
@@ -1658,6 +1751,113 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             LoadingOverlay(message: l10n.productLookupLoading),
         ],
       ),
+    );
+  }
+}
+
+/// 建规格组的名称对话框：预填名称可改；重名等错误留在框内，改名后可直接重试。
+///
+/// 独立 StatefulWidget：controller 在自身 dispose 里释放——pop 的退场动画期间
+/// TextField 还会重建，不能在 showDialog 返回后立刻 dispose。
+class _SpecGroupNameDialog extends StatefulWidget {
+  final String title;
+  final String hintText;
+  final String initialName;
+  final String nameLabel;
+  final String cancelLabel;
+  final String confirmLabel;
+  final String fallbackError;
+  final Future<Map<String, dynamic>> Function(String name) create;
+
+  const _SpecGroupNameDialog({
+    required this.title,
+    required this.hintText,
+    required this.initialName,
+    required this.nameLabel,
+    required this.cancelLabel,
+    required this.confirmLabel,
+    required this.fallbackError,
+    required this.create,
+  });
+
+  @override
+  State<_SpecGroupNameDialog> createState() => _SpecGroupNameDialogState();
+}
+
+class _SpecGroupNameDialogState extends State<_SpecGroupNameDialog> {
+  late final TextEditingController _nameController =
+      TextEditingController(text: widget.initialName);
+  bool _creating = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty || _creating) return;
+    setState(() => _creating = true);
+    try {
+      final created = await widget.create(name);
+      if (!mounted) return;
+      Navigator.of(context).pop(created);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _creating = false;
+        _error =
+            _ProductFormScreenState._serverErrorDetail(e) ?? widget.fallbackError;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(widget.hintText),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _nameController,
+            autofocus: true,
+            decoration: InputDecoration(
+              labelText: widget.nameLabel,
+              errorText: _error,
+              border: const OutlineInputBorder(),
+            ),
+            // 重建以同步「确定」的可用状态，并清掉上一轮的错误提示
+            onChanged: (_) => setState(() => _error = null),
+            onSubmitted: (_) => _confirm(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _creating
+              ? null
+              : () => Navigator.of(context).pop(),
+          child: Text(widget.cancelLabel),
+        ),
+        FilledButton(
+          onPressed: _creating || _nameController.text.trim().isEmpty
+              ? null
+              : _confirm,
+          child: _creating
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(widget.confirmLabel),
+        ),
+      ],
     );
   }
 }

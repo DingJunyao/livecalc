@@ -2407,7 +2407,7 @@
   },
   "comparePriceIndexCaption": "物价指数",
   "@comparePriceIndexCaption": {},
-  "compareBasketNote": "篮子含 {count} 种商品（基准地区近一年有记录）",
+  "compareBasketNote": "篮子含 {count} 种商品（基准地区近一年有记录；趋势取对比项共同有记录的商品）",
   "@compareBasketNote": {
     "placeholders": {
       "count": {}
@@ -2417,6 +2417,8 @@
   "@compareBasketTrendTitle": {},
   "compareTrendUnit": "元/斤",
   "@compareTrendUnit": {},
+  "compareTrendUnitJin": "斤",
+  "@compareTrendUnitJin": {},
   "compareByRegion": "按地区",
   "@compareByRegion": {},
   "compareRegionsSuffix": "等 {count} 个地区",
@@ -2609,6 +2611,12 @@
   "@productSpecGroupManage": {},
   "productSpecGroupCreate": "新建规格组",
   "@productSpecGroupCreate": {},
+  "productSpecGroupCreateForHint": "「{name}」还没有规格组，新建后以它作为首个成员",
+  "@productSpecGroupCreateForHint": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "productSpecGroupName": "规格组名称",
   "@productSpecGroupName": {},
   "productSpecGroupIngredient": "关联原料",

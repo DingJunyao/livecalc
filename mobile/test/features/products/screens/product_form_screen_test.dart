@@ -677,6 +677,238 @@ void main() {
     expect(find.byType(SnackBar), findsOneWidget);
     expect(find.text('Save failed. Try again.'), findsOneWidget);
   });
+
+  testWidgets('新增态把条码追加给相似商品后结束流程并带回旧商品', (tester) async {
+    await useTallViewport(tester);
+    const ingredient = Ingredient(id: 8, name: '面粉');
+    final repo = _SimilarProductRepository(
+      const Product(id: 7, name: '旧商品', ingredientId: 8),
+    )..similarRows = [
+        {
+          'id': 7,
+          'name': '旧商品',
+          'ingredient_id': 8,
+          'barcodes': <String>['111'],
+          'spec_group_id': null,
+          'spec_group_name': null,
+          'score': 0.98,
+          'reasons': <String>['same_name'],
+          'actions': <String>['append_barcode', 'open'],
+        },
+      ];
+    ProductFormResult? result;
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            result = await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ProductFormScreen(
+                  fixedIngredient: ingredient,
+                  repository: repo,
+                  prefill: const ProductFormPrefill(barcode: '6901234567890'),
+                ),
+              ),
+            );
+          },
+          child: const Text('Open'),
+        ),
+      ),
+    )));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Product name *'),
+      '高筋粉',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    // 相似商品区块在表单最底部：先滚到底（ListView 只 materialize 视口附近的子项）
+    await tester.drag(find.byType(ListView), const Offset(0, -2400));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Append barcode'));
+    await tester.tap(find.text('Append barcode'));
+    await tester.pumpAndSettle();
+
+    expect(repo.appended, hasLength(1));
+    expect(repo.appended.first.$1, 7);
+    expect(repo.appended.first.$2, '6901234567890');
+    // 新增流程到此结束：表单退出，旧商品带回给调用方（记价页会据此回填）
+    expect(find.text('Open'), findsOneWidget);
+    expect(result?.saved, isTrue);
+    expect(result?.product?.id, 7);
+    expect(result?.product?.name, '旧商品');
+  });
+
+  testWidgets('相似商品建组先问名称，可用自定义名称创建', (tester) async {
+    await useTallViewport(tester);
+    const ingredient = Ingredient(id: 8, name: '面粉');
+    final repo = _SimilarProductRepository(
+      const Product(id: 7, name: '旧商品', ingredientId: 8),
+    )..similarRows = [
+        {
+          'id': 7,
+          'name': '旧商品',
+          'ingredient_id': 8,
+          'barcodes': <String>[],
+          'spec_group_id': null,
+          'spec_group_name': null,
+          'score': 0.98,
+          'reasons': <String>['same_name'],
+          'actions': <String>['join_group', 'open'],
+        },
+      ];
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ProductFormScreen(
+                fixedIngredient: ingredient,
+                repository: repo,
+              ),
+            ),
+          ),
+          child: const Text('Open'),
+        ),
+      ),
+    )));
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Product name *'),
+      '高筋粉',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    // 相似商品区块在表单最底部：先滚到底再点（子项滚进视口才 materialize）
+    await tester.drag(find.byType(ListView), const Offset(0, -2400));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Join group'));
+    await tester.tap(find.text('Join group'));
+    await tester.pumpAndSettle();
+
+    // 名称对话框预填对方商品名，可改
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Spec group name'),
+      '我的规格',
+    );
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+
+    expect(repo.createdGroup?['name'], '我的规格');
+    expect(repo.createdGroup?['ingredient_id'], 8);
+    expect(repo.createdGroup?['initial_product_id'], 7);
+    expect(find.text('Spec group created'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('编辑态把条码追加给相似商品后留在本页且条码移出表单', (tester) async {
+    await useTallViewport(tester);
+    final repo = _SimilarProductRepository(
+      const Product(id: 7, name: '旧商品', ingredientId: 8),
+    )..similarRows = [
+        {
+          'id': 7,
+          'name': '旧商品',
+          'ingredient_id': 8,
+          'barcodes': <String>[],
+          'spec_group_id': null,
+          'spec_group_name': null,
+          'score': 0.98,
+          'reasons': <String>['same_name'],
+          'actions': <String>['append_barcode', 'open'],
+        },
+      ];
+    await tester.pumpWidget(ProviderScope(
+        child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: ProductFormScreen(
+        product: const Product(id: 12, name: '低筋粉', barcodes: ['AAA']),
+        repository: repo,
+      ),
+    )));
+    await tester.pumpAndSettle();
+
+    // 编辑态相似列表不自动加载：改一下名称触发
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Product name *'),
+      '低筋粉 2',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+
+    // 新输入的条码还没有归属：追加给相似商品
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Barcode'),
+      'BBB',
+    );
+    // 相似商品区块在表单最底部：先滚到底再点（子项滚进视口才 materialize）
+    await tester.drag(find.byType(ListView), const Offset(0, -2400));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Append barcode'));
+    await tester.tap(find.text('Append barcode'));
+    await tester.pumpAndSettle();
+
+    expect(repo.appended, hasLength(1));
+    expect(repo.appended.first.$1, 7);
+    expect(repo.appended.first.$2, 'BBB');
+    // 编辑态不退出（未保存修改还在），条码已从当前表单移走
+    expect(find.widgetWithText(AppBar, 'Edit product'), findsOneWidget);
+    expect(find.text('BBB'), findsNothing);
+  });
+}
+
+/// 相似商品场景：findSimilar 返回固定行；addBarcode / createSpecGroup 记录入参。
+class _SimilarProductRepository extends _FakeProductRepository {
+  _SimilarProductRepository(super.existing);
+
+  List<Map<String, dynamic>> similarRows = const [];
+  final List<(int, String)> appended = [];
+  Map<String, dynamic>? createdGroup;
+
+  @override
+  Future<List<Map<String, dynamic>>> findSimilar({
+    String? name,
+    int? ingredientId,
+    String? barcode,
+    int? excludeProductId,
+  }) async =>
+      similarRows;
+
+  @override
+  Future<void> addBarcode(int productId, String barcode) async {
+    appended.add((productId, barcode));
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listSpecGroups(int ingredientId) async =>
+      [if (createdGroup != null) createdGroup!];
+
+  @override
+  Future<Map<String, dynamic>> createSpecGroup({
+    required String name,
+    required int ingredientId,
+    int? initialProductId,
+  }) async {
+    createdGroup = {
+      'id': 55,
+      'name': name,
+      'ingredient_id': ingredientId,
+      'initial_product_id': initialProductId,
+    };
+    return createdGroup!;
+  }
 }
 
 /// 复用本文件的启动器样式：表单挂在导航栈上，固定关联原料省去下拉选择。

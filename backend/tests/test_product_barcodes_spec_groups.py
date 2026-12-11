@@ -123,6 +123,29 @@ def test_similar_products_matches_barcode_and_name(seed):
     ).json()
     assert any(item["id"] == product.id for item in by_name)
 
+
+def test_similar_products_offers_append_barcode_for_unowned_code(seed):
+    """扫码未命中后新建：带条码查相似，名下没有该条码的商品提供 append_barcode。"""
+    ing, product = seed
+    client.post(f"/api/v1/products/entity/{product.id}/barcodes", json={"barcode": "6900000000021"})
+
+    rows = client.get(
+        "/api/v1/products/similar",
+        params={"name": "测试酱油 500mL", "barcode": "6900000000099"},
+    ).json()
+    assert rows and rows[0]["id"] == product.id
+    assert "append_barcode" in rows[0]["actions"]
+    assert "use_existing" not in rows[0]["actions"]
+
+    # 条码已属于该商品 → 直接使用，不再提供追加
+    owned = client.get("/api/v1/products/similar", params={"barcode": "6900000000021"}).json()
+    assert owned[0]["actions"] == ["use_existing", "open"]
+
+    # 不带条码查询时没有追加动作
+    by_name = client.get("/api/v1/products/similar", params={"name": "测试酱油 500mL"}).json()
+    assert by_name
+    assert all("append_barcode" not in item["actions"] for item in by_name)
+
 def test_create_group_from_product_and_dissolve_restores_nutrition(seed, db_session):
     ing, product = seed
     product.custom_nutrition_data = {

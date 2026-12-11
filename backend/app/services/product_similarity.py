@@ -105,10 +105,15 @@ def find_similar(
         actions = ["open"]
         if barcode and "barcode" in reasons:
             actions = ["use_existing", "open"]
-        elif "same_name" in reasons or "same_spec_name" in reasons:
-            actions = ["join_group", "merge", "open"]
-        elif "similar_name" in reasons:
-            actions = ["join_group", "open"]
+        else:
+            if "same_name" in reasons or "same_spec_name" in reasons:
+                actions = ["join_group", "merge", "open"]
+            elif "similar_name" in reasons:
+                actions = ["join_group", "open"]
+            if barcode:
+                # 带条码查相似（扫码未命中后新建）：这个商品名下还没有该条码，
+                # 可以直接把条码追加给它（同一个商品只是条码不同）
+                actions = ["append_barcode", *actions]
 
         group = product.spec_group
         results.append({

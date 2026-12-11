@@ -396,6 +396,38 @@
       </v-card>
     </v-dialog>
 
+    <!-- 相似商品还没有规格组：先填规格组名称（默认用它自己的名字，可改）再建组 -->
+    <v-dialog v-model="specGroupNameDialog" max-width="420">
+      <v-card>
+        <v-card-title class="pa-4">{{ t('products.specGroupCreate') }}</v-card-title>
+        <v-card-text>
+          <div class="text-body-2 text-medium-emphasis mb-3">
+            {{ t('products.specGroupCreateForHint', { name: specGroupNameProduct?.name || '' }) }}
+          </div>
+          <v-text-field
+            v-model="specGroupName"
+            :label="t('products.specGroupName')"
+            :error-messages="specGroupNameError"
+            variant="outlined"
+            @keyup.enter="createSpecGroupFromSimilar"
+            @update:model-value="specGroupNameError = ''"
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="specGroupNameDialog = false">{{ t('common.cancel') }}</v-btn>
+          <v-btn
+            color="primary"
+            :loading="creatingSpecGroup"
+            :disabled="!specGroupName.trim()"
+            @click="createSpecGroupFromSimilar"
+          >
+            {{ t('common.confirm') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- 新增商品时的自定义单位 / 营养信息草稿编辑（保存商品时才落库） -->
     <ProductDraftUnitsDialog
       v-model="showDraftUnitsDialog"
@@ -646,9 +678,25 @@ async function handleBarcode(code: string) {
   }
 }
 
+// 选了相似商品里的已有商品：新增流程到此结束。来自记价页（returnTo）时把它带回去
+// 回填价格表单，否则打开它的详情页。
+function finishWithExistingProduct(product: any) {
+  showAddDialog.value = false
+  if (returnTo.value) {
+    sessionStorage.setItem('barcode-price-return', JSON.stringify(product))
+    router.push(returnTo.value)
+    return
+  }
+  router.push(`/products/${product.id}`)
+}
+
 async function onSimilarAction(payload: { action: string; product: any }) {
   const { action, product } = payload
-  if (action === 'open' || action === 'use_existing' || action === 'merge') {
+  if (action === 'use_existing') {
+    finishWithExistingProduct(product)
+    return
+  }
+  if (action === 'open' || action === 'merge') {
     showAddDialog.value = false
     router.push(`/products/${product.id}`)
     return
@@ -659,36 +707,72 @@ async function onSimilarAction(payload: { action: string; product: any }) {
       form.value.spec_group_name = ''
       return
     }
-    // 相似商品还没有组：先把它作为初始成员建组，当前商品保存时再加入 → 两个商品同组
-    try {
-      const group = await api.post('/product-spec-groups', {
-        name: product.name,
-        ingredient_id: product.ingredient_id,
-        initial_product_id: product.id,
-      })
-      form.value.spec_group_id = group.id
-      form.value.spec_group_name = ''
-      await loadSpecGroups()
-      notify(t('products.specGroupCreated'), 'success')
-    } catch (e: any) {
-      notify(getErrorMessage(e, t('products.saveProductFailed')), 'error')
-    }
+    openSpecGroupNameDialog(product)
     return
   }
   if (action === 'append_barcode') {
-    const code = (form.value.barcodes[0] || '').trim()
-    if (!code) return
+    // 同一个商品只是条码不同：把表单里的条码都追加给它，流程结束
+    const codes = form.value.barcodes.map(item => String(item || '').trim()).filter(Boolean)
+    if (!codes.length) return
+    let appended = 0
     try {
-      await api.post(`/products/entity/${product.id}/barcodes`, {
-        barcode: code,
-        barcode_type: 'internal',
-        is_primary: false,
-      })
+      for (const code of codes) {
+        await api.post(`/products/entity/${product.id}/barcodes`, {
+          barcode: code,
+          barcode_type: 'internal',
+          is_primary: false,
+        })
+        appended++
+      }
       notify(t('products.barcodeAppended', { name: product.name }), 'success')
-      form.value.barcodes = form.value.barcodes.filter(item => item !== code)
+      finishWithExistingProduct(product)
     } catch (e: any) {
+      // 部分条码已追加成功：从表单移走，重试时只补剩下的
+      if (appended > 0) {
+        const done = codes.slice(0, appended)
+        form.value.barcodes = form.value.barcodes.filter(item => !done.includes(String(item || '').trim()))
+      }
       notify(getErrorMessage(e, t('products.saveProductFailed')), 'error')
     }
+  }
+}
+
+// 相似商品还没有规格组：先填规格组名称（默认用它自己的名字，可改），
+// 再把它作为初始成员建组，当前商品保存时再加入 → 两个商品同组
+const specGroupNameDialog = ref(false)
+const specGroupNameProduct = ref<any>(null)
+const specGroupName = ref('')
+const specGroupNameError = ref('')
+const creatingSpecGroup = ref(false)
+
+function openSpecGroupNameDialog(product: any) {
+  specGroupNameProduct.value = product
+  specGroupName.value = product.name || ''
+  specGroupNameError.value = ''
+  specGroupNameDialog.value = true
+}
+
+async function createSpecGroupFromSimilar() {
+  const product = specGroupNameProduct.value
+  const name = specGroupName.value.trim()
+  if (!product || !name) return
+  creatingSpecGroup.value = true
+  try {
+    const group = await api.post('/product-spec-groups', {
+      name,
+      ingredient_id: product.ingredient_id,
+      initial_product_id: product.id,
+    })
+    form.value.spec_group_id = group.id
+    form.value.spec_group_name = ''
+    await loadSpecGroups()
+    specGroupNameDialog.value = false
+    notify(t('products.specGroupCreated'), 'success')
+  } catch (e: any) {
+    // 同原料下重名等：留在对话框里，名称可改后重试
+    specGroupNameError.value = getErrorMessage(e, t('products.saveProductFailed'))
+  } finally {
+    creatingSpecGroup.value = false
   }
 }
 

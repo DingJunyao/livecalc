@@ -65,6 +65,13 @@ class CostTrendChart extends StatefulWidget {
   /// 跨地区对比页关掉：地区一律跟随页面顶部已选地区，不再另外给地区筛选。
   final bool showSeriesSelector;
 
+  /// 卡片标题（缺省「成本趋势」；跨地区对比页传「篮子均价趋势」）
+  final String? title;
+
+  /// 悬浮提示里金额后追加「 / 单位」（跨地区对比页开，与 web 的「CNY / 斤」一致；
+  /// 菜谱/原料/商品详情维持原样不受影响）。
+  final bool unitSuffixInTooltip;
+
   const CostTrendChart({
     super.key,
     required this.points,
@@ -84,6 +91,8 @@ class CostTrendChart extends StatefulWidget {
     this.recordDays = const {},
     this.initialRangeDays,
     this.showSeriesSelector = true,
+    this.title,
+    this.unitSuffixInTooltip = false,
   });
 
   @override
@@ -191,7 +200,7 @@ class _CostTrendChartState extends State<CostTrendChart> {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                l10n.recipeCostTrend,
+                widget.title ?? l10n.recipeCostTrend,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleMedium
@@ -487,6 +496,7 @@ class _CostTrendChartState extends State<CostTrendChart> {
       merchantSeries: widget.merchantSeries
           .where((s) => _selectedMerchants.contains(s.merchantId))
           .toList(),
+      unitSuffix: widget.unitSuffixInTooltip ? ' / ${widget.unit}' : '',
     );
   }
 }
@@ -505,6 +515,9 @@ class _Chart extends StatelessWidget {
   final bool merchantMode;
   final List<PriceMerchantSeries> merchantSeries;
 
+  /// 金额后追加的单位尾巴（跨地区对比页传「 / 斤」；其余页面为空）
+  final String unitSuffix;
+
   const _Chart({
     required this.points,
     required this.dateAxis,
@@ -516,6 +529,7 @@ class _Chart extends StatelessWidget {
     this.recordDays = const {},
     this.merchantMode = false,
     this.merchantSeries = const [],
+    this.unitSuffix = '',
   });
 
   @override
@@ -563,7 +577,8 @@ class _Chart extends StatelessWidget {
                       color: color,
                       userCurrency: userCurrency,
                       merchantMode: merchantMode,
-                      merchantSeries: merchantSeries),
+                      merchantSeries: merchantSeries,
+                      unitSuffix: unitSuffix),
                 ),
             ],
           ),
@@ -599,6 +614,9 @@ class _Tooltip extends StatelessWidget {
 
   /// X 轴日期（points 为空时由折算点日期兜底）
   final List<String> dateAxis;
+
+  /// 金额后追加的单位尾巴（跨地区对比页传「 / 斤」；其余页面为空）
+  final String unitSuffix;
   const _Tooltip(
       {required this.points,
       this.computedPoints = const [],
@@ -607,7 +625,8 @@ class _Tooltip extends StatelessWidget {
       required this.userCurrency,
       this.merchantMode = false,
       this.merchantSeries = const [],
-      this.dateAxis = const []});
+      this.dateAxis = const [],
+      this.unitSuffix = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -649,7 +668,7 @@ class _Tooltip extends StatelessWidget {
               Flexible(
                 child: Text(
                   // 有区间时一并给出（该商家当天多个商品的 min~max）
-                  '${s.name} ${formatMoney(point.avgCost, userCurrency)}'
+                  '${s.name} ${formatMoney(point.avgCost, userCurrency)}$unitSuffix'
                   '${point.maxCost > point.minCost + 1e-9 ? ' (${formatMoney(point.minCost, userCurrency)} ~ ${formatMoney(point.maxCost, userCurrency)})' : ''}',
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall

@@ -61,6 +61,7 @@ function actionLabel(action: string) {
     join_group: t('products.similarJoinGroup'),
     merge: t('products.similarMerge'),
     open: t('products.similarOpen'),
+    append_barcode: t('products.similarAppendBarcode'),
   }
   return labels[action] || action
 }

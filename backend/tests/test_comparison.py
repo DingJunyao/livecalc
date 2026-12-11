@@ -225,6 +225,57 @@ def test_comparison_summary_price_index_and_trend(db_session):
         _cleanup_fixture(db_session, fx)
 
 
+def test_comparison_summary_trend_uses_common_basket(db_session):
+    """趋势用「所有对比项都有记录」的共同商品：基准地区独有的商品不进趋势线。
+
+    回归：此前各线用各自的新鲜子集（30 天上限 + 各自覆盖），商品集合不同
+    会让趋势排序与物价指数相悖——基准地区独有贵货抬高基准线，图上却显示
+    对方更便宜。现在基准独有商品（P2，每斤 30 元）不得抬高 A 的趋势
+    （按旧口径 A 趋势尾值 = (30*50+10*50)/100 = 20）。
+    """
+    from app.api.comparison import comparison_summary
+    from app.models.product import ProductRecord
+    from app.models.product_entity import Product
+
+    fx = _build_fixture(db_session)
+    gram = fx["gram"]
+    product2 = Product(
+        name=f"{fx['product'].name}-B", ingredient_id=fx["ingredient"].id,
+        price_weight=50, is_active=True,
+    )
+    db_session.add(product2)
+    db_session.flush()
+    record_a2 = ProductRecord(
+        user_id=FakeUser.id, product_id=product2.id, product_name=product2.name,
+        merchant_id=fx["merchant_a"].id, price=30.0,
+        original_quantity=STD_QTY, original_unit_id=gram.id,
+        standard_quantity=STD_QTY, standard_unit_id=gram.id,
+        recorded_at=datetime.now(timezone.utc) - timedelta(days=2), is_active=True,
+    )
+    db_session.add(record_a2)
+    db_session.commit()
+    rids = f"{fx['cities']['A'].id},{fx['cities']['B'].id}"
+    try:
+        res = asyncio.run(comparison_summary(
+            request=_fake_request(), region_ids=rids, days=7,
+            db=db_session, current_user=FakeUser(), tz="UTC",
+        ))
+        by_id = {r.region_id: r for r in res.regions}
+        assert res.basket_size == 2  # 指数篮子仍是基准地区近一年的全部商品
+        # A 独有的 P2 不进趋势：A 尾值 = P1 的 10，而不是加权混入 P2 后的 20
+        assert by_id[fx["cities"]["A"].id].trend[-1] == pytest.approx(10.0)
+        assert by_id[fx["cities"]["B"].id].trend[-1] == pytest.approx(100.0)
+    finally:
+        db_session.query(ProductRecord).filter(
+            ProductRecord.product_id == product2.id
+        ).delete(synchronize_session=False)
+        db_session.query(Product).filter(Product.id == product2.id).delete(
+            synchronize_session=False
+        )
+        db_session.commit()
+        _cleanup_fixture(db_session, fx)
+
+
 def test_comparison_entity_prices_ingredient_matrix(db_session):
     """原料×地区矩阵：卡片价=每标准单位综合价口径；无数据地区整格为 null。"""
     from app.api.comparison import comparison_entity_prices

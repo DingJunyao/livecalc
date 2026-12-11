@@ -2407,7 +2407,7 @@
   },
   "comparePriceIndexCaption": "مؤشر الأسعار",
   "@comparePriceIndexCaption": {},
-  "compareBasketNote": "سلة من {count} منتج له أسعار في المنطقة المرجعية خلال سنة",
+  "compareBasketNote": "سلة من {count} منتج له أسعار في المنطقة المرجعية خلال سنة؛ يستخدم الاتجاه المنتجات المسجلة في كل المناطق المقارنة",
   "@compareBasketNote": {
     "placeholders": {
       "count": {}
@@ -2417,6 +2417,8 @@
   "@compareBasketTrendTitle": {},
   "compareTrendUnit": "يوان/جين",
   "@compareTrendUnit": {},
+  "compareTrendUnitJin": "جين (500 غ)",
+  "@compareTrendUnitJin": {},
   "compareByRegion": "حسب المنطقة",
   "@compareByRegion": {},
   "compareRegionsSuffix": "و {count} مناطق",
@@ -2609,6 +2611,12 @@
   "@productSpecGroupManage": {},
   "productSpecGroupCreate": "مجموعة أحجام جديدة",
   "@productSpecGroupCreate": {},
+  "productSpecGroupCreateForHint": "«{name}» ليس في مجموعة أحجام بعد. ستبدأ المجموعة الجديدة به كعضو.",
+  "@productSpecGroupCreateForHint": {
+    "placeholders": {
+      "name": {}
+    }
+  },
   "productSpecGroupName": "اسم مجموعة الأحجام",
   "@productSpecGroupName": {},
   "productSpecGroupIngredient": "المكوّن المرتبط",

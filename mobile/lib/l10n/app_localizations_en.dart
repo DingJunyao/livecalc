@@ -3390,7 +3390,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String compareBasketNote(Object count) {
-    return 'Basket of $count products priced in the base region within a year';
+    return 'Basket of $count products priced in the base region within a year; the trend uses products recorded in every compared region';
   }
 
   @override
@@ -3398,6 +3398,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get compareTrendUnit => '¥/jin (500 g)';
+
+  @override
+  String get compareTrendUnitJin => 'jin (500 g)';
 
   @override
   String get compareByRegion => 'By region';
@@ -3692,6 +3695,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get productSpecGroupCreate => 'New spec group';
+
+  @override
+  String productSpecGroupCreateForHint(Object name) {
+    return '\"$name\" is not in a spec group yet. The new group will start with it as a member.';
+  }
 
   @override
   String get productSpecGroupName => 'Spec group name';

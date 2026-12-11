@@ -32,7 +32,8 @@ class RegionSummaryItem(BaseModel):
     entity_count: int
     # 物价指数：基准地区=100，共同商品单价比率的中位数 ×100；无共同商品时为 None
     price_index: Optional[float] = None
-    # 共同商品篮子的日均价序列（¥/斤，用户币种，前向填充到今天）
+    # 趋势：所有对比项都有记录的共同商品日均价（¥/斤，用户币种，
+    # 前向填充到今天；与物价指数同一逐商品口径，保证与指数排序一致）
     trend: List[float] = []
 
 

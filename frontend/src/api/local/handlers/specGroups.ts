@@ -99,29 +99,40 @@ export async function similarProducts(_params: Record<string, string>, query?: a
   const products = (await getAll('products') as any[]).filter(p => p.is_active !== false)
   const groups = await getAll('product_spec_groups') as any[]
   const groupById = new Map(groups.map(g => [g.id, g]))
+  // 条码 = 旧的单条码字段 + 多条码表里的有效行（「追加条码」写在表里）
+  const codesByProduct = new Map<number, string[]>()
+  for (const row of (await getAll('product_barcodes') as any[])) {
+    if (row.is_active === false) continue
+    codesByProduct.set(row.product_id, [...(codesByProduct.get(row.product_id) || []), row.barcode])
+  }
   return products
     .map(p => {
-      const codes = p.barcode ? [p.barcode] : []
+      const codes = [...(p.barcode ? [p.barcode] : []), ...(codesByProduct.get(p.id) || [])]
       let score = 0
       if (barcode && codes.includes(barcode)) score = 1
       else if (name && String(p.name || '').toLowerCase() === name) score = 0.98
       else if (name && String(p.name || '').toLowerCase().includes(name)) score = 0.8
       else if (ingredientId && p.ingredient_id === ingredientId) score = 0.3
-      return { p, score }
+      return { p, codes, score }
     })
     .filter(item => item.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, 8)
-    .map(({ p, score }) => ({
+    .map(({ p, codes, score }) => ({
       id: p.id,
       name: p.name,
       ingredient_id: p.ingredient_id,
       ingredient_name: null,
-      barcodes: p.barcode ? [p.barcode] : [],
+      barcodes: codes,
       spec_group_id: p.spec_group_id ?? null,
       spec_group_name: p.spec_group_id ? (groupById.get(p.spec_group_id)?.name ?? null) : null,
       score,
       reasons: [],
-      actions: barcode ? ['use_existing', 'open'] : ['join_group', 'open'],
+      // 名下还没有该条码 → 可追加给它（与后端 append_barcode 同义）
+      actions: barcode
+        ? codes.includes(barcode)
+          ? ['use_existing', 'open']
+          : ['append_barcode', 'use_existing', 'open']
+        : ['join_group', 'open'],
     }))
 }

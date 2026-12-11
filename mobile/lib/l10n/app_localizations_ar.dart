@@ -3371,7 +3371,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String compareBasketNote(Object count) {
-    return 'سلة من $count منتج له أسعار في المنطقة المرجعية خلال سنة';
+    return 'سلة من $count منتج له أسعار في المنطقة المرجعية خلال سنة؛ يستخدم الاتجاه المنتجات المسجلة في كل المناطق المقارنة';
   }
 
   @override
@@ -3379,6 +3379,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get compareTrendUnit => 'يوان/جين';
+
+  @override
+  String get compareTrendUnitJin => 'جين (500 غ)';
 
   @override
   String get compareByRegion => 'حسب المنطقة';
@@ -3669,6 +3672,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get productSpecGroupCreate => 'مجموعة أحجام جديدة';
+
+  @override
+  String productSpecGroupCreateForHint(Object name) {
+    return '«$name» ليس في مجموعة أحجام بعد. ستبدأ المجموعة الجديدة به كعضو.';
+  }
 
   @override
   String get productSpecGroupName => 'اسم مجموعة الأحجام';

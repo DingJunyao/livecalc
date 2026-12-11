@@ -3294,7 +3294,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String compareBasketNote(Object count) {
-    return '篮子含 $count 种商品（基准地区近一年有记录）';
+    return '篮子含 $count 种商品（基准地区近一年有记录；趋势取对比项共同有记录的商品）';
   }
 
   @override
@@ -3302,6 +3302,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get compareTrendUnit => '元/斤';
+
+  @override
+  String get compareTrendUnitJin => '斤';
 
   @override
   String get compareByRegion => '按地区';
@@ -3585,6 +3588,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get productSpecGroupCreate => '新建规格组';
+
+  @override
+  String productSpecGroupCreateForHint(Object name) {
+    return '「$name」还没有规格组，新建后以它作为首个成员';
+  }
 
   @override
   String get productSpecGroupName => '规格组名称';

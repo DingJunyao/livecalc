@@ -384,8 +384,11 @@ class _OverviewTab extends ConsumerWidget {
                   padding: const EdgeInsets.all(12),
                   child: CostTrendChart(
                     points: _trendToPoints(_baseTrend(summary)),
-                    unit: l10n.compareTrendUnit,
+                    unit: l10n.compareTrendUnitJin,
                     userCurrency: summary.currency,
+                    title: l10n.compareBasketTrendTitle,
+                    // 悬浮提示金额后带「 / 斤」，与 web 一致（CNY / 斤）
+                    unitSuffixInTooltip: true,
                     merchantSeries: [
                       for (final r in summary.regions)
                         PriceMerchantSeries(

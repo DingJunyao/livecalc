@@ -260,19 +260,48 @@ export async function getComparisonSummary(_params: Record<string, string>, quer
     const region = allRegions.find((r: any) => Number(r.id) === rid)
     const recs = recordsInRegion(ctx, subtrees.get(rid)!)
     const productIds = new Set(recs.map((r) => Number(r.product_id)))
-    // 物价指数：篮子共同商品「最近有记录日每标准单位均价」的比率中位数 ×100
-    const priceByPid = new Map<number, number>()
-    for (const pid of basketPids) {
-      const rec = recs.filter((r) => Number(r.product_id) === pid)
-      if (!rec.length) continue
-      const cp = cardPrice(ctx, rec, [pid], weights)
-      if (cp.price != null) priceByPid.set(pid, cp.price)
+    // 每商品「最近有记录日」¥/斤 均价（与后端同口径：跨地区/跨包装可比，
+    // 指数与趋势共用同一套单价）
+    const jinByPidDay = new Map<number, Map<string, { sum: number; count: number }>>()
+    for (const r of recs) {
+      const pid = Number(r.product_id)
+      if (!basketPids.has(pid)) continue
+      const entId = entIdByPid.get(pid) ?? pid
+      const np = normalizeRecordToJin(r, ctx.units, ctx.overrides, ctx.densities, 'ingredient', entId)
+      if (!(np.pricePerJin != null && isFinite(np.pricePerJin))) continue
+      const day = toLocalDayKey(r.recorded_at) as string
+      if (!day) continue
+      if (!jinByPidDay.has(pid)) jinByPidDay.set(pid, new Map())
+      const dayMap = jinByPidDay.get(pid)!
+      const agg = dayMap.get(day) || { sum: 0, count: 0 }
+      agg.sum += np.pricePerJin
+      agg.count += 1
+      dayMap.set(day, agg)
     }
-    return { rid, region, recs, productIds, priceByPid }
+    const priceByPid = new Map<number, number>()
+    for (const [pid, dayMap] of jinByPidDay) {
+      const ds = [...dayMap.keys()].sort()
+      const last = dayMap.get(ds[ds.length - 1])!
+      if (last.count > 0) priceByPid.set(pid, last.sum / last.count)
+    }
+    return { rid, region, recs, productIds, priceByPid, jinByPidDay }
   })
 
   // 基准地区价表（第二遍，保证 ratios 用基准价）
   const baseData = items[0]
+  // 趋势口径与物价指数对齐：只取所有（有数据的）对比项都有记录的共同商品，
+  // 不做 30 天参与上限——与指数「最近有记录日当日价」逐商品规则一致，
+  // 否则各线商品集合不同会让趋势排序与指数相悖
+  const dataItems = items.filter((it) => it.jinByPidDay.size > 0)
+  const commonPids = new Set<number>()
+  if (dataItems.length) {
+    for (const pid of dataItems[0].jinByPidDay.keys()) commonPids.add(pid)
+    for (const it of dataItems.slice(1)) {
+      for (const pid of [...commonPids]) {
+        if (!it.jinByPidDay.has(pid)) commonPids.delete(pid)
+      }
+    }
+  }
   const results = items.map((item) => {
     const ratios: number[] = []
     for (const [pid, price] of item.priceByPid) {
@@ -281,16 +310,24 @@ export async function getComparisonSummary(_params: Record<string, string>, quer
     }
     const median = medianOf(ratios)
     const price_index = median != null ? Math.round(median * 1000) / 10 : null
-    // 趋势：篮子商品 ¥/斤 前向携带加权
-    const jinPoints = toJinPoints(ctx, item.recs.filter((r: any) => basketPids.has(Number(r.product_id))), entIdByPid)
-    const start = new Date()
-    start.setHours(0, 0, 0, 0)
-    start.setDate(start.getDate() - (days - 1))
-    const trend = buildWeightedAsOfDailySeries(
-      jinPoints,
-      (pid) => (pid == null ? 50 : weights.get(Number(pid)) ?? 50),
-      { startDay: toLocalDayKey(start) as string, endDay: ctx.todayDay },
-    ).map((d) => Math.round(d.avg * 100) / 100)
+    // 趋势：共同篮子商品 ¥/斤 前向携带加权（staleDays=null = 无 30 天上限）
+    const trend = commonPids.size && item.jinByPidDay.size
+      ? (() => {
+          const jinPoints = toJinPoints(
+            ctx,
+            item.recs.filter((r: any) => commonPids.has(Number(r.product_id))),
+            entIdByPid,
+          )
+          const start = new Date()
+          start.setHours(0, 0, 0, 0)
+          start.setDate(start.getDate() - (days - 1))
+          return buildWeightedAsOfDailySeries(
+            jinPoints,
+            (pid) => (pid == null ? 50 : weights.get(Number(pid)) ?? 50),
+            { startDay: toLocalDayKey(start) as string, endDay: ctx.todayDay, staleDays: null },
+          ).map((d) => Math.round(d.avg * 100) / 100)
+        })()
+      : []
     return {
       region_id: item.rid,
       name: item.region?.name || String(item.rid),
