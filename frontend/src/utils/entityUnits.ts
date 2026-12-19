@@ -13,6 +13,7 @@
 
 import { api } from '@/api'
 import { pickDefaultUnitName } from './unitOptions'
+import type { ProductSpecInfo, UnitInfo, UnitInfoIndex } from './pricePrefill'
 import {
   buildBasisUnitOptions,
   resolvableBasisUnitNames,
@@ -228,6 +229,56 @@ async function fetchLinkedIngredientId(productId: number): Promise<number | null
   } catch {
     return null
   }
+}
+
+/**
+ * 商品规格（spec_amount + spec_unit_name）：记价表单「默认数量」的第一优先级。
+ * 无规格 / 拉不到时返回 null（调用方退化为按记价偏好单位折算）。
+ */
+export async function fetchProductSpec(productId: number | null | undefined): Promise<ProductSpecInfo | null> {
+  if (!productId) return null
+  try {
+    const product = await api.get(`/products/entity/${productId}`)
+    if (product?.spec_amount != null && Number(product.spec_amount) > 0) {
+      return { amount: Number(product.spec_amount), unitName: product?.spec_unit_name || null }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+let unitInfoIndexPromise: Promise<UnitInfoIndex> | null = null
+
+/**
+ * name 与 abbreviation 双键的单位索引（si_factor 口径：质量→kg、体积→L），模块级缓存。
+ * 记价默认数量的折算数据源；拉不到 /units/ 时返回空索引（调用方退化为同名才折算）。
+ */
+export function loadUnitInfoIndex(): Promise<UnitInfoIndex> {
+  if (!unitInfoIndexPromise) {
+    unitInfoIndexPromise = (async () => {
+      const index: UnitInfoIndex = new Map()
+      try {
+        const res = await api.get('/units/', { params: { limit: 500 } })
+        const rows: any[] = res?.items || res || []
+        for (const row of rows) {
+          if (row?.is_active === false) continue
+          const info: UnitInfo = {
+            unitType: row?.unit_type ?? null,
+            siFactor: row?.si_factor != null ? Number(row.si_factor) : null,
+          }
+          for (const key of [row?.name, row?.abbreviation]) {
+            const name = String(key ?? '').trim()
+            if (name && !index.has(name)) index.set(name, info)
+          }
+        }
+      } catch {
+        // 空索引：调用方退化为「规格单位与当前单位同名才用」
+      }
+      return index
+    })()
+  }
+  return unitInfoIndexPromise
 }
 
 /**

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { pickDefaultUnitName, withoutShadowedGlobals } from './unitOptions.ts'
+import { pickDefaultUnitName, sortPackUnitOptions, withoutShadowedGlobals } from './unitOptions.ts'
 
 const GRAM = { id: 3, name: '克', abbreviation: 'g' }
 const GRAIN = { id: 49, name: '颗', abbreviation: '颗' }
@@ -72,4 +72,11 @@ test('pickDefaultUnitName 没有默认单位 / 空数据时返回 null', () => {
     pickDefaultUnitName([{ unit_name: '  ', is_default: true }, { unit_name: '袋', is_default: true }]),
     '袋',
   )
+})
+
+test('sortPackUnitOptions 把常用包装单位排前面，其余按名称排在后面', () => {
+  const sorted = sortPackUnitOptions([
+    { name: '撮' }, { name: '包' }, { name: '个' }, { name: '袋' }, { name: '盒' }, { name: '碗' },
+  ])
+  assert.deepEqual(sorted.map(u => u.name), ['袋', '包', '盒', '个', '撮', '碗'])
 })

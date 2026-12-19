@@ -109,6 +109,8 @@ def _build_unit_preferences(user: User, db: Session) -> UnitPreferences:
         mass_unit=_pref(user.default_mass_unit_id),
         volume_unit=_pref(user.default_volume_unit_id),
         price_unit=_pref(user.default_price_unit_id),
+        # 测试用 FakeUser 占位对象可能没有该属性
+        mass_jin_annotation=bool(getattr(user, "mass_jin_annotation", False)),
     )
 
 

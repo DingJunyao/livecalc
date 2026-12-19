@@ -144,13 +144,16 @@
 import { useI18n } from 'vue-i18n'
 import { useUserUnits } from '@/composables/useUserUnits'
 const { priceUnitName } = useUserUnits()
+// 列表模式下行对象可能自带规格字段（列表接口已返回）；类型放宽以便读取
+type SpecAwareProductOption = ProductOption & { spec_amount?: number | string | null; spec_unit_name?: string | null }
 import { ref, computed, watch, nextTick } from 'vue'
 import { api } from '@/api'
 import { fetchAllMerchants } from '@/api/merchants'
 import { getErrorMessage } from '@/utils/errorHandler'
 import { getLocalDateTimeString, formatToLocalDateTimeShort } from '@/utils/timezone'
 import { loadCurrencies, formatMoney } from '@/utils/currency'
-import { loadEntityUnitOptions, loadGlobalUnitOptions, fetchEntityDefaultUnitName } from '@/utils/entityUnits'
+import { loadEntityUnitOptions, loadGlobalUnitOptions, fetchEntityDefaultUnitName, fetchProductSpec, loadUnitInfoIndex } from '@/utils/entityUnits'
+import { defaultRecordQuantity } from '@/utils/pricePrefill'
 import type { UnitOption } from '@/utils/entityUnits'
 import {
   buildLinkEquivalents,
@@ -293,6 +296,21 @@ const applyEntityDefaultUnit = async (productId: number | null) => {
   if (sequence !== defaultUnitSequence) return
   if (currentProductId.value !== productId) return   // 期间又换了商品
   if (unit) form.value.original_unit = unit
+  // 数量预填：规格 > 1 个记价偏好单位折算 > 1。
+  // 列表模式优先用列表行自带的规格（免再拉详情），否则查商品详情。
+  const rowProduct = (props.products || []).find((p: any) => p?.id === productId) as SpecAwareProductOption | undefined
+  const spec = rowProduct?.spec_amount != null
+    ? { amount: Number(rowProduct.spec_amount), unitName: rowProduct?.spec_unit_name || null }
+    : await fetchProductSpec(productId)
+  const unitIndex = await loadUnitInfoIndex()
+  if (sequence !== defaultUnitSequence) return
+  if (currentProductId.value !== productId) return
+  form.value.original_quantity = defaultRecordQuantity({
+    spec,
+    currentUnit: form.value.original_unit,
+    prefUnitName: priceUnitName.value,
+    unitIndex,
+  })
 }
 
 const priceRules = [(v: number | null) => v !== null && v > 0 || t('prices.validPrice')]

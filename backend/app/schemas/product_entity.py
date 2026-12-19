@@ -11,6 +11,8 @@ class ProductBase(BaseModel):
     image_url: Optional[str] = Field(None, max_length=500)
     ingredient_id: int
     price_weight: int = Field(default=50, ge=0, le=100, description="原料加权平均权重（0-100，默认等权）")
+    spec_amount: Optional[float] = Field(None, gt=0, description="规格数量（净含量/包装量），与 spec_unit_id 成对")
+    spec_unit_id: Optional[int] = Field(None, description="规格单位（mass/volume/count）")
     tags: List[str] = Field(default_factory=list)
     aliases: List[str] = Field(default_factory=list, description="别名列表")
 
@@ -51,6 +53,8 @@ class ProductUpdate(BaseModel):
     price_weight: Optional[int] = Field(None, ge=0, le=100, description="全局价格权重（仅管理员可改）")
     tags: Optional[List[str]] = None
     aliases: Optional[List[str]] = None
+    spec_amount: Optional[float] = Field(None, gt=0, description="规格数量，与 spec_unit_id 成对")
+    spec_unit_id: Optional[int] = None
     spec_group_id: Optional[int] = None
 
 
@@ -58,6 +62,7 @@ class ProductResponse(TimeZoneAwareModel, ProductBase):
     id: int
     ingredient_name: Optional[str] = None
     barcodes: List[str] = Field(default_factory=list)
+    spec_unit_name: Optional[str] = None
     spec_group_id: Optional[int] = None
     spec_group_name: Optional[str] = None
     created_at: datetime

@@ -18,6 +18,7 @@ from app.models.product_entity import Product
 from app.models.product_barcode import ProductBarcode
 from app.models.product_spec_group import ProductSpecGroup
 from app.models.product import ProductRecord
+from app.models.unit import Unit
 from app.services.price_aggregator import record_standard_grams
 from app.models.nutrition import Ingredient
 from app.schemas.product_entity import (
@@ -42,6 +43,36 @@ from app.core.exceptions import LocalizedHTTPException
 router = APIRouter(tags=["products_entity"])
 
 
+def _normalize_spec_fields(
+    db: Session, data: dict, current_amount=None, current_unit_id=None
+):
+    """规格数量/单位成对归一：缺一半则整体置空；单位须存在且为 mass/volume/count。
+
+    create 传 model_dump 后的 product_data（两键恒在）；update 传 exclude_unset
+    后的 update_data，缺失的一半用 db 当前值补齐（current_amount/current_unit_id）。
+    """
+    amount = data.get("spec_amount", current_amount)
+    unit_id = data.get("spec_unit_id", current_unit_id)
+    if amount is None or unit_id is None:
+        data["spec_amount"] = None
+        data["spec_unit_id"] = None
+        return
+    unit = db.query(Unit).filter(Unit.id == unit_id).first()
+    if not unit or unit.unit_type not in ("mass", "volume", "count"):
+        raise LocalizedHTTPException(status_code=400, message='规格单位不存在或类型不支持')
+    data["spec_amount"] = amount
+    data["spec_unit_id"] = unit_id
+
+
+def _spec_unit_names(db: Session, products) -> dict:
+    """批量解析一页商品的规格单位名（列表响应避免逐行查单位）。"""
+    ids = {p.spec_unit_id for p in products if getattr(p, "spec_unit_id", None)}
+    if not ids:
+        return {}
+    rows = db.query(Unit).filter(Unit.id.in_(ids)).all()
+    return {u.id: u.name for u in rows}
+
+
 def _product_response(db: Session, product: Product, **extra) -> ProductResponse:
     """构造商品响应：条码从 product_barcodes 读取，避免 ORM 的 barcodes 动态关系。"""
     data = {c.name: getattr(product, c.name) for c in product.__table__.columns}
@@ -50,6 +81,11 @@ def _product_response(db: Session, product: Product, **extra) -> ProductResponse
     data["spec_group_id"] = getattr(product, "spec_group_id", None)
     group = getattr(product, "spec_group", None)
     data["spec_group_name"] = group.name if group is not None else None
+    data["spec_unit_name"] = None
+    if getattr(product, "spec_unit_id", None):
+        unit = db.query(Unit).filter(Unit.id == product.spec_unit_id).first()
+        if unit:
+            data["spec_unit_name"] = unit.name
     data.update(extra)
     return ProductResponse(**data)
 
@@ -143,6 +179,7 @@ def create_product(
     product_data.pop("barcodes", None)
     product_data.pop("spec_group_id", None)
     product_data.pop("spec_group_name", None)
+    _normalize_spec_fields(db, product_data)
     product_data["barcode"] = None  # 遗留列不再作为事实来源
     if 'tags' in product_data:
         product_data['tags'] = serialize_tags(product_data['tags'])
@@ -369,6 +406,7 @@ def list_products(
         db, products, current_user
     )
     barcode_map = barcode_svc.barcode_map_for_products(db, products)
+    spec_unit_names = _spec_unit_names(db, products)
 
     # 反序列化 tags 并填充 ingredient_name，然后构造响应对象
     items = []
@@ -391,6 +429,9 @@ def list_products(
             "barcodes": codes,
             "spec_group_id": getattr(product, "spec_group_id", None),
             "spec_group_name": group.name if group is not None else None,
+            "spec_amount": product.spec_amount,
+            "spec_unit_id": product.spec_unit_id,
+            "spec_unit_name": spec_unit_names.get(product.spec_unit_id),
             "image_url": product.image_url,
             "ingredient_id": display.get(
                 "ingredient_id", product.ingredient_id
@@ -543,6 +584,10 @@ def get_product(
     display = build_product_display_overrides(db, [product], current_user).get(
         product.id, {}
     )
+    detail_spec_unit_name = None
+    if product.spec_unit_id:
+        _spec_unit = db.query(Unit).filter(Unit.id == product.spec_unit_id).first()
+        detail_spec_unit_name = _spec_unit.name if _spec_unit else None
     data = {c.name: getattr(product, c.name) for c in product.__table__.columns}
     barcode_rows = barcode_svc.barcodes_for_product(db, product)
     group = getattr(product, "spec_group", None)
@@ -584,6 +629,7 @@ def get_product(
         spec_group_id=getattr(product, "spec_group_id", None),
         spec_group_name=group.name if group is not None else None,
         spec_group_members=spec_group_members,
+        spec_unit_name=detail_spec_unit_name,
         latest_price=latest_price,
         latest_price_unit=latest_price_unit,
         latest_price_date=latest_price_date,
@@ -629,6 +675,13 @@ def update_product(
     if update_data.get("spec_group_id") is not None:
         from app.services import product_spec_group_service as group_svc
         group_svc.validate_group_for_product(db, db_product, update_data["spec_group_id"])
+
+    if "spec_amount" in update_data or "spec_unit_id" in update_data:
+        _normalize_spec_fields(
+            db, update_data,
+            current_amount=db_product.spec_amount,
+            current_unit_id=db_product.spec_unit_id,
+        )
 
     # 检查条码唯一性（端点提交时）：新表 + 遗留列
     if update_data.get('barcode'):

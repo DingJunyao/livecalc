@@ -14,6 +14,12 @@ const sourceIgnorePaths = [
   // 本地模式餐食组合器：字符串是发给模型的提示词与内部校验反馈（只用于重试判定/回退），
   // 不是用户可见文案，故不参与「中文硬编码」扫描。
   'src/api/local/business/mealComposer.ts',
+  // 拍照读营养成分表：中文是发给模型的提示词、食品标签项目名词表与数据键，不是界面文案；
+  // 警告文案走 i18n 键（scanWarningMessage）。
+  'src/utils/nutritionLabelScan.ts',
+  // 规格解析与包装单位排序：中文是单位名数据表（kg/克/千克…、袋/包/盒…），不是界面文案
+  'src/utils/specParser.ts',
+  'src/utils/unitOptions.ts',
   'src/utils/currencyNames.ts',
   'src/utils/catalogLabels.ts',
   'src/utils/pastePriceParser.ts',

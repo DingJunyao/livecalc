@@ -1,11 +1,15 @@
 """Codex SDK 翻译后端：用 openai-codex 的 ephemeral thread 翻译。"""
 import asyncio
 from pathlib import Path
+from typing import Sequence, Union
 
-from openai_codex import ApprovalMode, AsyncCodex, CodexConfig, Sandbox
+from openai_codex import ApprovalMode, AsyncCodex, CodexConfig, ImageInput, Sandbox, TextInput
 
-from app.services.translate.base import FOOD_TRANSLATION_SYSTEM_PROMPT
-from app.services.translate.openai_compat import OpenAICompatTranslator
+from app.services.translate.base import (
+    FOOD_TRANSLATION_SYSTEM_PROMPT,
+    ImagePart,
+)
+from app.services.translate.openai_compat import OpenAICompatTranslator, image_data_url
 
 
 class CodexTranslator:
@@ -16,7 +20,7 @@ class CodexTranslator:
         self.batch_size = batch_size
         self.cwd = cwd or str(Path(__file__).resolve().parents[3])
 
-    async def _run_codex(self, prompt: str) -> str:
+    async def _run_codex(self, prompt: Union[str, list]) -> str:
         async def _run() -> str:
             async with AsyncCodex(
                 config=CodexConfig(
@@ -38,6 +42,14 @@ class CodexTranslator:
     async def complete(self, prompt: str, system_prompt: str) -> str:
         """通用补全（非翻译场景）：system + 原始 prompt 直接喂 SDK，不加翻译指令。"""
         return await self._run_codex(system_prompt + "\n\n" + prompt)
+
+    async def complete_with_image(
+        self, prompt: str, system_prompt: str, images: Sequence[ImagePart]
+    ) -> str:
+        """多模态补全：文本 + 图片（data URL 形式的 ImageInput）作为一轮输入。"""
+        items: list = [TextInput(text=system_prompt + "\n\n" + prompt)]
+        items.extend(ImageInput(url=image_data_url(image)) for image in images)
+        return await self._run_codex(items)
 
     async def translate_batch(
         self,

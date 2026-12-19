@@ -16,6 +16,18 @@ test('缺失区块按默认补齐（旧后端只回 ai/machine 时不再白屏�
   assert.equal(cfg.ai_policy.daily_ai_limit, DEFAULT_TRANSLATION_CONFIG.ai_policy.daily_ai_limit)
   assert.equal(cfg.meal_plan.provider, 'claude_code')
   assert.equal(cfg.meal_plan.timeout_seconds, 120)
+  // 拍照读营养成分表区块同样按默认补齐
+  assert.deepEqual(cfg.nutrition_scan, DEFAULT_TRANSLATION_CONFIG.nutrition_scan)
+  assert.equal(cfg.nutrition_scan.enabled, true)
+  assert.equal(cfg.nutrition_scan.provider, '')
+})
+
+test('nutrition_scan：已存值优先，留空的 daily_limit 保持 null（跟随全局上限）', () => {
+  const cfg = normalizeTranslationConfig({ nutrition_scan: { daily_limit: 30, provider: 'openai' } })
+  assert.equal(cfg.nutrition_scan.daily_limit, 30)
+  assert.equal(cfg.nutrition_scan.provider, 'openai')
+  assert.equal(cfg.nutrition_scan.timeout_seconds, 90)
+  assert.equal(normalizeTranslationConfig({ nutrition_scan: { daily_limit: null } }).nutrition_scan.daily_limit, null)
 })
 
 test('已存储值优先，provider 的未知/新增字段保留', () => {

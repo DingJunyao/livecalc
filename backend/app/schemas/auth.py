@@ -55,6 +55,7 @@ class UnitPreferences(BaseModel):
     mass_unit: Optional[UnitPreference] = None
     volume_unit: Optional[UnitPreference] = None
     price_unit: Optional[UnitPreference] = None
+    mass_jin_annotation: bool = False  # 质量类数量附注斤显示（500g（= 1 斤））
 
 
 class UserResponse(BaseModel):
@@ -133,6 +134,7 @@ class UserProfileUpdate(BaseModel):
     default_mass_unit_id: Optional[int] = None
     default_volume_unit_id: Optional[int] = None
     default_price_unit_id: Optional[int] = None
+    mass_jin_annotation: Optional[bool] = None
     default_currency: Optional[str] = None
     default_calc_scope: Optional[str] = None
     default_calc_scope_id: Optional[int] = None

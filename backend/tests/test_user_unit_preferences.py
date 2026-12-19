@@ -128,3 +128,29 @@ def test_patch_me_clears_preference_with_null():
     )
     assert resp.status_code == 200, resp.text
     assert resp.json()["unit_preferences"]["mass_unit"] is None
+
+
+def test_mass_jin_annotation_default_false_then_patch_true():
+    """质量数量附注斤：默认关，PATCH 打开后 /me 回读为开。"""
+    token = _register_and_login("unitpref_jin")
+    resp = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["unit_preferences"]["mass_jin_annotation"] is False
+
+    resp = client.patch(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"mass_jin_annotation": True},
+    )
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["unit_preferences"]["mass_jin_annotation"] is True
+
+    # 再读一次确认落库
+    resp = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert resp.json()["unit_preferences"]["mass_jin_annotation"] is True

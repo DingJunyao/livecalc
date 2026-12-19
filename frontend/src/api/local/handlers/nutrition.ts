@@ -9,6 +9,21 @@ import type { UnitInfo, EntityOverride, DensityInfo } from '../business/unitConv
 import { resolveImageUrl } from '@/utils/image'
 import { buildRegionFilter, filterRecordsByRegion } from '../business/regionSubtree'
 import { localError } from '../../../utils/localErrors'
+import { getTranslationConfig } from './admin'
+import { aiComplete } from '../business/mealComposer'
+import {
+  SCAN_RETRY_SUFFIX,
+  SCAN_SYSTEM_PROMPT,
+  SCAN_USER_PROMPT,
+  MAX_SCAN_IMAGE_BYTES,
+  bytesToBase64,
+  extractJson,
+  normalizeScan,
+  resolveLocalScanAi,
+  sniffImageType,
+  type NutritionLabelScanResult,
+  type NutritionLabelScanStatus,
+} from '@/utils/nutritionLabelScan'
 import {
   BASIC_NUTRIENT_NAMES,
   CANONICAL_ENERGY_NAME,
@@ -519,4 +534,58 @@ export async function getIngredientRecipes(params: Record<string, string>, query
     })
   }
   return { items: items.slice(skip, skip + limit), total: items.length }
+}
+
+// ============================================================
+// 拍照读营养成分表（AI vision）
+// ============================================================
+
+/** GET /nutrition/scan-label：本地模式下能否拍照识别（浏览器可直连的 provider 已配置）。
+ *  本地模式是用户自己的密钥直连，不设每日上限。 */
+export async function getNutritionScanStatus(): Promise<NutritionLabelScanStatus> {
+  const cfg = await getTranslationConfig()
+  const unavailable = { available: false, method: 'rule', provider: null, remaining: null }
+  if (cfg?.nutrition_scan?.enabled === false) return { ...unavailable, reason: 'scope_disabled' }
+  const ai = resolveLocalScanAi(cfg)
+  if (!ai) return { ...unavailable, reason: 'not_configured' }
+  return { available: true, reason: null, method: 'user_ai', provider: ai.provider, remaining: null }
+}
+
+/** POST /nutrition/scan-label：识别一张营养成分表图片（只识别不落库）。
+ *  归一化规则与云端后端同一套（utils/nutritionLabelScan.ts），失败重试一次。 */
+export async function scanNutritionLabel(_params: Record<string, string>, data?: any): Promise<NutritionLabelScanResult> {
+  const cfg = await getTranslationConfig()
+  if (cfg?.nutrition_scan?.enabled === false) throw localError('nutritionScanDisabled', 403)
+  const ai = resolveLocalScanAi(cfg)
+  if (!ai) throw localError('nutritionScanUnavailable', 503)
+
+  const file: Blob | null = data instanceof FormData ? (data.get('file') as Blob | null) : null
+  const bytes = new Uint8Array((await file?.arrayBuffer()) || new ArrayBuffer(0))
+  const mediaType = sniffImageType(bytes)
+  if (!mediaType) throw localError('nutritionScanBadImage', 400)
+  if (bytes.byteLength > MAX_SCAN_IMAGE_BYTES) {
+    throw localError('nutritionScanTooLarge', 413, { max: MAX_SCAN_IMAGE_BYTES / (1024 * 1024) })
+  }
+  const images = [{ mediaType, base64: bytesToBase64(bytes) }]
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let text: string
+    try {
+      text = await aiComplete(
+        ai.provider, ai, SCAN_SYSTEM_PROMPT,
+        SCAN_USER_PROMPT + (attempt ? SCAN_RETRY_SUFFIX : ''),
+        ai.timeoutSeconds * 1000, images,
+      )
+    } catch {
+      throw localError('nutritionScanFailed', 502)
+    }
+    const raw = extractJson(text)
+    if (!raw) continue
+    if (!Array.isArray(raw.nutrients) && raw.error) {
+      throw localError('nutritionScanNoLabel', 422)
+    }
+    const result = normalizeScan(raw)
+    if (result.nutrients.length) return { ...result, method: 'user_ai', provider: ai.provider }
+  }
+  throw localError('nutritionScanFailed', 502)
 }

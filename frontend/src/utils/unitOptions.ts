@@ -54,3 +54,21 @@ export function withoutShadowedGlobals<T extends NamedUnit>(
     return name === '' || !names.has(name)
   })
 }
+
+/** 常用包装单位优先级（袋/包/盒/瓶/罐/箱/桶/提…在前），其余按名称排后面。 */
+const PACK_UNIT_PRIORITY = ['袋', '包', '盒', '瓶', '罐', '箱', '桶', '提', '条', '个', '只', '片', '枚', '根', '把', '块', '张', '份']
+
+/**
+ * 包装单位下拉排序：常用包装单位优先（41 个 count 单位里「袋」原本排第 13、
+ * 「包」第 33，纯手选很难找）；未命中的按名称本地化排序，稳定可预期。
+ */
+export function sortPackUnitOptions<T extends { name: string }>(options: T[]): T[] {
+  const rank = (name: string) => {
+    const idx = PACK_UNIT_PRIORITY.indexOf(name)
+    return idx === -1 ? PACK_UNIT_PRIORITY.length : idx
+  }
+  return [...(options || [])].sort((a, b) => {
+    const diff = rank(a.name) - rank(b.name)
+    return diff !== 0 ? diff : a.name.localeCompare(b.name, 'zh')
+  })
+}

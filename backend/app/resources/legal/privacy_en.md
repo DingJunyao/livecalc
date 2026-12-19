@@ -1,6 +1,6 @@
 # LiveCalc Privacy Policy
 
-Last updated: 2026-11-27
+Last updated: 2026-12-19
 
 ## 1. Scope
 
@@ -14,8 +14,8 @@ Provided by you: username, email, optional phone number, password (stored only a
 
 Information tied to device permissions (only when you use the feature):
 
-- Camera: scanning product barcodes.
-- Photo library: choosing an avatar or recipe image.
+- Camera: scanning product barcodes and photographing nutrition labels.
+- Photo library: choosing an avatar, a recipe image or a nutrition label photo.
 - Location: showing your position on the map and recording merchant coordinates (while in use only, never in the background).
 - Local storage: an offline sync queue and login credentials (credentials are stored encrypted in the system Keychain / Keystore).
 
@@ -29,6 +29,7 @@ To provide and maintain the App's features; to calculate costs and nutrition; to
 
 - Map tiles from AMap, Tencent Maps, OpenStreetMap and similar services receive your IP address and the map request parameters.
 - AI recommendations: if the server operator enables AI, meal preferences and similar context are sent to the model provider configured on that server (which may be OpenAI, Anthropic, or a self-hosted model). The App discloses the provider and the data types before first use.
+- Nutrition label scanning: if the server operator enables this feature, photos of nutrition labels you take or choose are sent to the model provider configured on that server to recognise the nutrition information. The server does not keep these photos; the model provider's own policy governs how it processes and retains them.
 - Image storage: local storage or object storage configured on your server.
 
 The App does not sell personal information and does not share it with advertisers.

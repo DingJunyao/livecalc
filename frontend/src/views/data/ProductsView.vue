@@ -6,7 +6,7 @@
     <template #append>
       <CalcContextMenu />
       <v-btn
-        v-if="mdAndUp"
+        v-if="lgAndUp"
         variant="text"
         prepend-icon="mdi-package-variant-closed"
         @click="showSpecGroupsDialog = true"
@@ -43,6 +43,14 @@
         :mobile="mdAndDown"
         @change="onFilterChange"
       />
+      <v-switch
+        v-model="aggregateByGroup"
+        color="primary"
+        :label="t('products.aggregateByGroup')"
+        density="compact"
+        hide-details
+        class="flex-grow-0"
+      />
     </div>
 
     <!-- 加载中 -->
@@ -62,7 +70,74 @@
     <!-- 商品列表 -->
     <template v-else>
       <!-- 移动端：列表样式 -->
-      <v-card v-if="smAndDown" elevation="0">
+      <!-- 按规格组聚合视图（分析用；仅对当前页数据分组，组行展开显示页内成员） -->
+      <v-card v-if="aggregateByGroup" elevation="0">
+        <v-list lines="two">
+          <template v-for="row in displayRows" :key="row.key">
+            <template v-if="row.type === 'group'">
+              <v-list-item @click="toggleGroup(row.id)">
+                <template #prepend>
+                  <v-avatar color="tertiary" size="40">
+                    <v-icon icon="mdi-package-variant-closed" />
+                  </v-avatar>
+                </template>
+                <v-list-item-title>{{ row.name }}</v-list-item-title>
+                <v-list-item-subtitle>
+                  {{ t('products.groupVariantsCount', { count: row.members.length }) }}
+                </v-list-item-subtitle>
+                <template #append>
+                  <v-icon :icon="expandedGroups.has(row.id) ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="small" />
+                </template>
+              </v-list-item>
+              <template v-if="expandedGroups.has(row.id)">
+                <v-list-item
+                  v-for="member in row.members"
+                  :key="member.id"
+                  :to="`/data/products/${member.id}`"
+                >
+                  <template #prepend>
+                    <v-avatar color="primary" size="32">
+                      <span class="text-white">{{ member.name?.charAt(0) }}</span>
+                    </v-avatar>
+                  </template>
+                  <v-list-item-title>{{ pendingName(member) }}</v-list-item-title>
+                  <v-list-item-subtitle>
+                    <span v-if="member.latest_price != null" class="text-tertiary font-weight-bold">
+                      {{ formatMoney(member.latest_price, userCurrency) }}<span v-if="member.latest_price_unit" class="text-caption font-weight-regular text-medium-emphasis"> / {{ member.latest_price_unit }}</span>
+                    </span>
+                  </v-list-item-subtitle>
+                  <template #append>
+                    <FavoriteButton :active="favoriteIds.has(member.id)" @toggle="onToggleFavorite(member.id)" />
+                    <v-btn icon="mdi-tag-plus" size="small" variant="text" @click.prevent="openPriceDialog(member)" />
+                  </template>
+                </v-list-item>
+              </template>
+            </template>
+            <v-list-item v-else :to="`/data/products/${row.item.id}`">
+              <template #prepend>
+                <v-avatar color="primary" size="40">
+                  <span class="text-white">{{ row.item.name?.charAt(0) }}</span>
+                </v-avatar>
+              </template>
+              <v-list-item-title>{{ pendingName(row.item) }}</v-list-item-title>
+              <v-list-item-subtitle>
+                <span v-if="row.item.latest_price != null" class="text-tertiary font-weight-bold">
+                  {{ formatMoney(row.item.latest_price, userCurrency) }}<span v-if="row.item.latest_price_unit" class="text-caption font-weight-regular text-medium-emphasis"> / {{ row.item.latest_price_unit }}</span>
+                </span>
+              </v-list-item-subtitle>
+              <template #append>
+                <FavoriteButton :active="favoriteIds.has(row.item.id)" @toggle="onToggleFavorite(row.item.id)" />
+                <v-btn icon="mdi-tag-plus" size="small" variant="text" @click.prevent="openPriceDialog(row.item)" />
+              </template>
+            </v-list-item>
+          </template>
+          <v-list-item v-if="items.length === 0">
+            <v-list-item-title class="text-center text-medium-emphasis">{{ t('products.empty') }}</v-list-item-title>
+          </v-list-item>
+        </v-list>
+      </v-card>
+
+      <v-card v-else-if="smAndDown" elevation="0">
         <v-list lines="two">
           <v-list-item
             v-for="item in items"
@@ -239,8 +314,56 @@
               :label="t('products.nameRequired')"
               variant="outlined"
               required
-              class="mb-4"
+              class="mb-2"
             />
+            <!-- 规格预览：名称里检测到净含量/包装量时一键采用；也可手动维护。
+                 记价表单的默认数量优先按这里存的规格预填（无规格时按 1 个记价偏好单位折算） -->
+            <div v-if="specSuggestions.length > 0" class="mb-2">
+              <v-chip
+                v-for="s in specSuggestions"
+                :key="`${s.amount} ${s.unit}`"
+                size="small"
+                color="primary"
+                variant="tonal"
+                class="mr-2"
+                @click="adoptSpec(s)"
+              >
+                {{ t('products.specAdopt', { amount: s.amount, unit: s.unit }) }}
+              </v-chip>
+            </div>
+            <div class="d-flex ga-2 mb-1">
+              <v-autocomplete
+                v-model="specPackageUnitId"
+                :items="packUnitOptions"
+                item-title="title"
+                item-value="id"
+                :label="t('products.specPackageUnit')"
+                :no-data-text="t('products.inputKeyword')"
+                variant="outlined"
+                clearable
+              />
+              <v-text-field
+                v-model.number="form.spec_amount"
+                :label="t('products.specAmount')"
+                type="number"
+                min="0"
+                step="any"
+                variant="outlined"
+                clearable
+                style="max-width: 28%"
+              />
+              <v-autocomplete
+                v-model="form.spec_unit_id"
+                :items="specUnitOptions"
+                item-title="title"
+                item-value="id"
+                :label="t('products.specUnit')"
+                :no-data-text="t('products.inputKeyword')"
+                variant="outlined"
+                clearable
+              />
+            </div>
+            <div class="text-caption text-medium-emphasis mb-4">{{ t('products.specHint') }}</div>
             <v-autocomplete
               v-if="!createNewIngredient"
               v-model="selectedIngredient"
@@ -442,6 +565,7 @@
       v-model:unit="draftNutritionBasis.unit"
       :ingredient-id="form.ingredient_id"
       :target="t('common.entityProduct')"
+      @scan="applyDraftNutritionScan"
     />
   </v-container>
 </template>
@@ -471,10 +595,13 @@ import { usePendingProposals } from '@/composables/usePendingProposals'
 import { lookupBarcode } from '@/utils/barcodeLookup'
 import ProductDraftUnitsDialog from '@/components/entities/EntityDraftUnitsDialog.vue'
 import ProductDraftNutritionDialog from '@/components/entities/EntityDraftNutritionDialog.vue'
+import type { NutritionLabelScanResult } from '@/utils/nutritionLabelScan'
 import { buildDraftNotices, persistEntityDrafts } from '@/utils/entityDrafts'
-import { reconcileUnitsAfterIngredientChange } from '@/utils/entityDraftPlan'
+import { reconcileUnitsAfterIngredientChange, nextDraftUnitId } from '@/utils/entityDraftPlan'
+import { sortPackUnitOptions } from '@/utils/unitOptions'
 import type { EntityDraftNutrient, EntityDraftUnit } from '@/utils/entityDraftPlan'
 import { DEFAULT_NUTRITION_BASIS } from '@/utils/nutritionBasis'
+import { parseSpecs, type ParsedSpec } from '@/utils/specParser'
 import { useFavorites } from '@/composables/useFavorites'
 import FavoriteButton from '@/components/common/FavoriteButton.vue'
 
@@ -555,7 +682,111 @@ const form = ref({
   ingredient_id: null as number | null,
   spec_group_id: null as number | null,
   spec_group_name: '',
+  spec_amount: null as number | null,
+  spec_unit_id: null as number | null,
 })
+
+// 规格（净含量/包装量）：数量+标准单位落 products.spec_*；包装单位（袋/包/盒…）
+// 不是商品表字段——三元组齐时作为一行自定义单位草稿（is_default）随保存落库，
+// 记价默认单位联动（自动切「袋」）与换算链随之生效。散装商品三项留空即可保存。
+const specUnitOptions = ref<Array<{ id: number; title: string; name: string; abbr: string }>>([])
+const packUnitOptions = ref<Array<{ id: number; title: string; name: string; abbr: string }>>([])
+const specPackageUnitId = ref<number | null>(null)
+async function loadSpecUnitOptions() {
+  try {
+    const res = await api.get('/units/', { params: { limit: 500 } })
+    const rows: any[] = res?.items || res || []
+    const toOption = (u: any) => ({ id: u.id, title: u.name, name: u.name, abbr: u.abbreviation })
+    specUnitOptions.value = rows
+      .filter((u: any) => u?.is_active !== false && ['mass', 'volume'].includes(u?.unit_type))
+      .map(toOption)
+    packUnitOptions.value = sortPackUnitOptions(
+      rows
+        .filter((u: any) => u?.is_active !== false && u?.unit_type === 'count')
+        .map(toOption),
+    )
+  } catch {
+    specUnitOptions.value = []
+    packUnitOptions.value = []
+  }
+}
+
+/** 单位行匹配：解析器的标准名（kg/g/mL/L/斤…）对 name 或 abbreviation 都要能命中
+ *  （units 表 name 是「千克/克/升/毫升」，abbreviation 才是 kg/g/L/mL）。 */
+function findSpecUnit<T extends { name: string; abbr: string }>(options: T[], canonical: string): T | undefined {
+  return options.find(u => u.name === canonical || u.abbr === canonical)
+}
+
+// 名称里检测到的规格建议（尚未填规格时展示；主规格在名称尾部，排最前，最多 3 个）
+const specSuggestions = computed<ParsedSpec[]>(() => {
+  if (form.value.spec_amount && form.value.spec_amount > 0) return []
+  return parseSpecs(form.value.name).slice(-3).reverse()
+})
+
+function adoptSpec(s: ParsedSpec) {
+  // 只填「数量 + 标准单位」；包装单位由人在下拉里选（名称里一般不会写「一袋」）
+  form.value.spec_amount = s.amount
+  const row = findSpecUnit(specUnitOptions.value, s.unit)
+  if (row) form.value.spec_unit_id = row.id
+}
+
+/** 规格三元组（包装单位 = 数量 × 标准单位）→ 单位草稿一行（同名覆盖，is_default）。
+ *  保存商品时随 persistEntityDrafts 落库：记价默认单位自动切「袋」，换算链即生效。 */
+function upsertSpecDraftFromForm() {
+  const packRow = packUnitOptions.value.find(u => u.id === specPackageUnitId.value)
+  const stdRow = specUnitOptions.value.find(u => u.id === form.value.spec_unit_id)
+  const amount = form.value.spec_amount
+  if (!packRow || !stdRow || !amount || amount <= 0) return
+  const existing = draftUnits.value.find(u => u.unit_name === packRow.name)
+  if (existing) {
+    existing.weight_per_unit = Number(amount)
+    existing.weight_unit_id = stdRow.id
+    existing.weight_unit_override_id = null
+    existing.is_default = true
+  } else {
+    draftUnits.value.push({
+      id: nextDraftUnitId(draftUnits.value),
+      unit_name: packRow.name,
+      weight_per_unit: Number(amount),
+      is_default: true,
+      weight_unit_id: stdRow.id,
+      weight_unit_override_id: null,
+    })
+  }
+}
+
+// ==================== 按规格组聚合视图 ====================
+// 默认平铺；开启后仅对**当前页**数据按 spec_group_id 分组（组可能跨页，
+// 组行显示的是本页命中的档位），组行点击展开/收起成员。
+const aggregateByGroup = ref(false)
+const expandedGroups = ref<Set<number>>(new Set())
+type AggregateRow =
+  | { key: string; type: 'single'; item: Product }
+  | { key: string; type: 'group'; id: number; name: string; members: Product[] }
+const displayRows = computed<AggregateRow[]>(() => {
+  const rows: AggregateRow[] = []
+  const byId = new Map<number, Extract<AggregateRow, { type: 'group' }>>()
+  for (const item of items.value) {
+    if (item.spec_group_id && item.spec_group_name) {
+      let g = byId.get(item.spec_group_id)
+      if (!g) {
+        g = { key: `g-${item.spec_group_id}`, type: 'group', id: item.spec_group_id, name: item.spec_group_name, members: [] }
+        byId.set(item.spec_group_id, g)
+        rows.push(g)
+      }
+      g.members.push(item)
+    } else {
+      rows.push({ key: `s-${item.id}`, type: 'single', item })
+    }
+  }
+  return rows
+})
+function toggleGroup(id: number) {
+  const next = new Set(expandedGroups.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedGroups.value = next
+}
 
 // 当前原料下的规格组
 const specGroupOptions = ref<{ id: number; name: string }[]>([])
@@ -614,6 +845,11 @@ function resetDrafts() {
   draftUnits.value = []
   draftNutrients.value = []
   draftNutritionBasis.value = { ...DEFAULT_NUTRITION_BASIS }
+}
+
+/** 拍照识别带回的包装名称：名称栏还空着时预填（用户可改；填入后照常触发规格解析）。 */
+function applyDraftNutritionScan(result: NutritionLabelScanResult) {
+  if (!form.value.name.trim() && result.product_name) form.value.name = result.product_name
 }
 
 const queryValue = (key: string) => {
@@ -1161,6 +1397,8 @@ const saveItem = async () => {
       return
     }
 
+    // 包装单位换算（袋=1.2kg）→ 单位草稿一行（is_default），随保存一并落库
+    upsertSpecDraftFromForm()
     const response = await api.post('/products/entity', form.value)
     // 商品已创建（拿到 id）→ 把自定义单位 / 营养信息草稿一并落库，写**商品层级**
     // （原料只用于关联与引用；勾选「新增对应原料」时也一样）
@@ -1176,7 +1414,10 @@ const saveItem = async () => {
       ingredient_id: null,
       spec_group_id: null,
       spec_group_name: '',
+      spec_amount: null,
+      spec_unit_id: null,
     }
+    specPackageUnitId.value = null
     resetNewIngredient()
     selectedIngredient.value = null
     ingredientSearch.value = ''
@@ -1199,6 +1440,7 @@ onMounted(() => {
   loadProducts()
   loadIngredients()
   loadCategories()
+  loadSpecUnitOptions()
   loadPendingProposals()
   loadFavorites()
   window.addEventListener('app-refresh', loadProducts)

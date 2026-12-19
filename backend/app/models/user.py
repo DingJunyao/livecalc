@@ -29,6 +29,8 @@ class User(Base):
     default_mass_unit_id = Column(Integer, ForeignKey("units.id"), nullable=True)
     default_volume_unit_id = Column(Integer, ForeignKey("units.id"), nullable=True)
     default_price_unit_id = Column(Integer, ForeignKey("units.id"), nullable=True)
+    # 质量类数量按斤附注显示（记录列表「500g（= 1 斤）」）：纯展示层，不影响存储与计算
+    mass_jin_annotation = Column(Boolean, nullable=False, default=False)
     # 用户界面与格式化区域偏好（NULL 时由请求/客户端回退）
     locale = Column(String(10), nullable=True)
     format_locale = Column(String(10), nullable=True)

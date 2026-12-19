@@ -53,7 +53,7 @@
 
             <v-list-item-title>{{ record.product_name }}</v-list-item-title>
             <v-list-item-subtitle>
-              <PriceWithConvert :price="record.price" :currency="record.currency || 'CNY'" :exchange-rate="record.exchange_rate" /> / {{ formatQuantity(record.original_quantity, localeStore.effectiveFormatLocale) }} {{ record.original_unit }}
+              <PriceWithConvert :price="record.price" :currency="record.currency || 'CNY'" :exchange-rate="record.exchange_rate" /> / {{ formatQuantity(record.original_quantity, localeStore.effectiveFormatLocale) }} {{ record.original_unit }}<template v-if="massJinNote(record.original_quantity, record.original_unit)"> <span class="text-medium-emphasis">{{ t('prices.jinAnnotation', { value: massJinNote(record.original_quantity, record.original_unit) }) }}</span></template>
             </v-list-item-subtitle>
             <v-list-item-subtitle>
               <span v-if="record.merchant_id"
@@ -101,7 +101,7 @@
                 <div class="text-body-2 font-weight-medium text-truncate">{{ record.product_name }}</div>
               </div>
               <div class="text-h6 font-weight-bold text-tertiary mb-1">
-                <PriceWithConvert :price="record.price" :currency="record.currency || 'CNY'" :exchange-rate="record.exchange_rate" /> / {{ formatQuantity(record.original_quantity, localeStore.effectiveFormatLocale) }} {{ record.original_unit }}
+                <PriceWithConvert :price="record.price" :currency="record.currency || 'CNY'" :exchange-rate="record.exchange_rate" /> / {{ formatQuantity(record.original_quantity, localeStore.effectiveFormatLocale) }} {{ record.original_unit }}<template v-if="massJinNote(record.original_quantity, record.original_unit)"> <span class="text-medium-emphasis">{{ t('prices.jinAnnotation', { value: massJinNote(record.original_quantity, record.original_unit) }) }}</span></template>
               </div>
               <div class="d-flex flex-wrap align-center ga-2">
                 <v-chip size="x-small"
@@ -396,7 +396,7 @@
 import { useI18n } from 'vue-i18n'
 import { useUserUnits } from '@/composables/useUserUnits'
 import CalcContextMenu from '@/components/layout/CalcContextMenu.vue'
-const { priceUnitName } = useUserUnits()
+const { priceUnitName, massJinNote } = useUserUnits()
 import { nextTick, ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
@@ -414,7 +414,8 @@ import { lookupBarcode } from '@/utils/barcodeLookup'
 import { loadCurrencies } from '@/utils/currency'
 import { CHINESE_JIN_NAME, CHINESE_LIANG_NAME, CHINESE_PIECE_NAME } from '@/data/localValues'
 import { formatQuantity } from '@/utils/format'
-import { loadEntityUnitOptions, loadGlobalUnitOptions, fetchEntityDefaultUnitName } from '@/utils/entityUnits'
+import { loadEntityUnitOptions, loadGlobalUnitOptions, fetchEntityDefaultUnitName, fetchProductSpec, loadUnitInfoIndex } from '@/utils/entityUnits'
+import { defaultRecordQuantity } from '@/utils/pricePrefill'
 import type { UnitOption } from '@/utils/entityUnits'
 import { useLocaleStore } from '@/stores/locale'
 
@@ -903,6 +904,16 @@ watch(selectedProduct, async (newProduct, oldProduct) => {
   if (defaultUnit && form.value.product_id === productId) {
     form.value.original_unit = defaultUnit
   }
+  // 记价默认数量：规格 > 1 个记价偏好单位折算 > 1（仅新增时用户主动换商品的分支）
+  const spec = await fetchProductSpec(productId)
+  const unitIndex = await loadUnitInfoIndex()
+  if (form.value.product_id !== productId) return
+  form.value.original_quantity = defaultRecordQuantity({
+    spec,
+    currentUnit: form.value.original_unit,
+    prefUnitName: priceUnitName.value,
+    unitIndex,
+  })
 }, { immediate: true })
 
 const formatPrice = (price: any) => (parseFloat(price) || 0).toFixed(2)

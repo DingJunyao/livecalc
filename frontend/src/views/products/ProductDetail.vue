@@ -68,14 +68,24 @@
           <v-icon start color="primary">mdi-information-outline</v-icon>
           {{ t('products.basicInfo') }}
           <v-spacer />
-          <v-btn
-            v-if="!editingBasicInfo"
-            icon="mdi-pencil"
-            size="small"
-            variant="text"
-            color="primary"
-            @click="startEditBasicInfo"
-          />
+          <template v-if="!editingBasicInfo">
+            <v-btn
+              icon="mdi-duplicate"
+              size="small"
+              variant="text"
+              color="primary"
+              :title="t('products.createVariants')"
+              :aria-label="t('products.createVariants')"
+              @click="openVariantsDialog"
+            />
+            <v-btn
+              icon="mdi-pencil"
+              size="small"
+              variant="text"
+              color="primary"
+              @click="startEditBasicInfo"
+            />
+          </template>
           <template v-else>
             <v-btn size="small" variant="text" @click="cancelEditBasicInfo">{{ t('products.cancel') }}</v-btn>
             <v-btn size="small" color="primary" variant="text" :loading="saving" @click="saveBasicInfo">{{ t('products.save') }}</v-btn>
@@ -104,6 +114,16 @@
                     {{ member.name }}
                   </v-chip>
                 </div>
+              </v-list-item-subtitle>
+            </v-list-item>
+
+            <v-list-item v-if="(product as any)?.spec_amount != null">
+              <template #prepend>
+                <v-icon size="small" color="medium-emphasis">mdi-weight</v-icon>
+              </template>
+              <v-list-item-title>{{ t('products.specAmount') }}</v-list-item-title>
+              <v-list-item-subtitle>
+                {{ (product as any).spec_amount }}{{ (product as any).spec_unit_name || '' }}
               </v-list-item-subtitle>
             </v-list-item>
 
@@ -181,8 +201,57 @@
               variant="outlined"
               density="compact"
               required
-              class="mb-3"
+              class="mb-2"
             />
+            <!-- 规格预览：名称里检测到净含量/包装量时一键采用；也可手动维护 -->
+            <div v-if="specSuggestions.length > 0" class="mb-2">
+              <v-chip
+                v-for="s in specSuggestions"
+                :key="`${s.amount} ${s.unit}`"
+                size="small"
+                color="primary"
+                variant="tonal"
+                class="mr-2"
+                @click="adoptSpec(s)"
+              >
+                {{ t('products.specAdopt', { amount: s.amount, unit: s.unit }) }}
+              </v-chip>
+            </div>
+            <div class="d-flex ga-2 mb-3">
+              <v-autocomplete
+                v-model="basicEditForm.spec_package_unit_id"
+                :items="packUnitOptions"
+                item-title="title"
+                item-value="id"
+                :label="t('products.specPackageUnit')"
+                :no-data-text="t('products.inputKeyword')"
+                variant="outlined"
+                density="compact"
+                clearable
+              />
+              <v-text-field
+                v-model.number="basicEditForm.spec_amount"
+                :label="t('products.specAmount')"
+                type="number"
+                min="0"
+                step="any"
+                variant="outlined"
+                density="compact"
+                clearable
+                style="max-width: 28%"
+              />
+              <v-autocomplete
+                v-model="basicEditForm.spec_unit_id"
+                :items="specUnitOptions"
+                item-title="title"
+                item-value="id"
+                :label="t('products.specUnit')"
+                :no-data-text="t('products.inputKeyword')"
+                variant="outlined"
+                density="compact"
+                clearable
+              />
+            </div>
             <v-autocomplete
               v-model="selectedIngredient"
               v-model:search="ingredientSearch"
@@ -676,7 +745,7 @@
             </template>
 
             <v-list-item-title>
-              <PriceWithConvert :price="record.price" :currency="record.currency || 'CNY'" :exchange-rate="record.exchange_rate" /> / {{ formatQuantity(record.original_quantity, localeStore.effectiveFormatLocale) }} {{ record.original_unit }}
+              <PriceWithConvert :price="record.price" :currency="record.currency || 'CNY'" :exchange-rate="record.exchange_rate" /> / {{ formatQuantity(record.original_quantity, localeStore.effectiveFormatLocale) }} {{ record.original_unit }}<template v-if="massJinNote(record.original_quantity, record.original_unit)"> <span class="text-medium-emphasis">{{ t('prices.jinAnnotation', { value: massJinNote(record.original_quantity, record.original_unit) }) }}</span></template>
             </v-list-item-title>
             <v-list-item-subtitle>
               <template v-if="record.merchant_name">
@@ -884,7 +953,7 @@
           <div v-if="nutritionEditItems.length === 0" class="text-center py-4">
             <span class="text-caption text-medium-emphasis">{{ t('products.noNutrients') }}</span>
           </div>
-          <div class="pa-3">
+          <div class="pa-3 d-flex align-center flex-wrap">
             <v-btn
               size="small"
               variant="tonal"
@@ -894,6 +963,7 @@
             >
               {{ t('products.addNutrient') }}
             </v-btn>
+            <NutritionLabelScanButton class="ms-4" @scanned="applyNutritionScan" />
           </div>
         </v-card-text>
       </v-card>
@@ -1004,9 +1074,12 @@
             <span class="text-caption text-medium-emphasis">{{ t('products.noNutrients') }}</span>
           </div>
           <div class="pa-3">
-            <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-plus" @click="addEmptyNutrientRow">
-              {{ t('products.addNutrient') }}
-            </v-btn>
+            <div class="d-flex align-center flex-wrap mb-3">
+              <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-plus" @click="addEmptyNutrientRow">
+                {{ t('products.addNutrient') }}
+              </v-btn>
+              <NutritionLabelScanButton class="ms-4" @scanned="applyNutritionScan" />
+            </div>
             <div class="d-flex justify-end mt-3">
               <v-btn size="small" variant="text" @click="cancelEditNutrition">{{ t('products.cancel') }}</v-btn>
               <v-btn size="small" color="primary" variant="text" :loading="savingNutrition" @click="saveNutritionEdit">{{ t('products.save') }}</v-btn>
@@ -1482,6 +1555,38 @@
       </v-card>
     </v-dialog>
 
+    <!-- 创建同组变体：盒马式 普通/有机/霜打菜，一次输入 N 个档名批量建商品 -->
+    <v-dialog v-model="showVariantsDialog" max-width="440">
+      <v-card>
+        <v-card-title class="pa-4">{{ t('products.createVariants') }}</v-card-title>
+        <v-card-text>
+          <div class="text-body-2 text-medium-emphasis mb-3">
+            {{ t('products.createVariantsHint', { name: product?.name || '' }) }}
+          </div>
+          <v-textarea
+            v-model="variantsInput"
+            :label="t('products.variantsInputLabel')"
+            :placeholder="t('products.variantsInputPlaceholder')"
+            rows="4"
+            variant="outlined"
+          />
+          <div class="text-caption text-medium-emphasis">{{ t('products.createVariantsNote') }}</div>
+        </v-card-text>
+        <v-card-actions class="pa-4 pt-0">
+          <v-spacer />
+          <v-btn variant="text" @click="showVariantsDialog = false">{{ t('products.cancel') }}</v-btn>
+          <v-btn
+            color="primary"
+            :disabled="!variantNames.length"
+            :loading="creatingVariants"
+            @click="createVariants"
+          >
+            {{ t('products.save') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- 提示消息 -->
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="3000">
       {{ snackbar.message }}
@@ -1502,6 +1607,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { parseSpecs, stripSpec, lastSpecSuffix, type ParsedSpec } from '@/utils/specParser'
+import { sortPackUnitOptions } from '@/utils/unitOptions'
 import { useI18n } from 'vue-i18n'
 import CalcContextMenu from '@/components/layout/CalcContextMenu.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -1553,6 +1660,8 @@ import { formatMoney } from '@/utils/currency'
 import PriceWithConvert from '@/components/prices/PriceWithConvert.vue'
 import { loadCurrencies } from '@/utils/currency'
 import { buildNutrientDefinitions, defaultUnitForNutrientKey, orderNutrientDefsDefaultsFirst } from '@/composables/nutrientDefinitions'
+import NutritionLabelScanButton from '@/components/nutrition/NutritionLabelScanButton.vue'
+import { coerceNutrientUnit, type NutritionLabelScanResult } from '@/utils/nutritionLabelScan'
 import { normalizeRecordToJin } from '@/api/local/business/priceNormalize'
 import type { UnitInfo, EntityOverride, DensityInfo } from '@/api/local/business/unitConverter'
 import { formatNumber, formatQuantity } from '@/utils/format'
@@ -1869,6 +1978,9 @@ const basicEditForm = ref({
   barcodes: [] as string[],
   spec_group_id: null as number | null,
   ingredient_id: null as number | null,
+  spec_amount: null as number | null,
+  spec_unit_id: null as number | null,
+  spec_package_unit_id: null as number | null,
   tags: [] as string[],
   aliases: [] as string[],
   priceWeight: 50 as number,        // 全局权重（仅管理员可改）
@@ -1878,6 +1990,156 @@ const basicEditForm = ref({
 })
 const barcodeLookupLoading = ref(false)
 const specGroupOptions = ref<{ id: number; name: string }[]>([])
+
+// 规格（净含量/包装量）：数量+标准单位落 products.spec_*；包装单位（袋/包/盒…）
+// 不是商品表字段——三元组齐时保存后 upsert 为商品自定义默认单位（1袋=1.2kg），
+// 记价默认单位联动与换算链随之生效；散装商品三项留空即可保存。
+const specUnitOptions = ref<Array<{ id: number; title: string; name: string; abbr: string }>>([])
+const packUnitOptions = ref<Array<{ id: number; title: string; name: string; abbr: string }>>([])
+async function loadSpecUnitOptions() {
+  try {
+    const res = await api.get('/units/', { params: { limit: 500 } })
+    const rows: any[] = res?.items || res || []
+    const toOption = (u: any) => ({ id: u.id, title: u.name, name: u.name, abbr: u.abbreviation })
+    specUnitOptions.value = rows
+      .filter((u: any) => u?.is_active !== false && ['mass', 'volume'].includes(u?.unit_type))
+      .map(toOption)
+    packUnitOptions.value = sortPackUnitOptions(
+      rows
+        .filter((u: any) => u?.is_active !== false && u?.unit_type === 'count')
+        .map(toOption),
+    )
+  } catch {
+    specUnitOptions.value = []
+    packUnitOptions.value = []
+  }
+}
+
+/** 单位行匹配：解析器标准名（kg/g/mL/L/斤…）对 name 或 abbreviation 都要能命中
+ *  （units 表 name 是「千克/克/升/毫升」，abbreviation 才是 kg/g/L/mL）。 */
+function findSpecUnit<T extends { name: string; abbr: string }>(options: T[], canonical: string): T | undefined {
+  return options.find(u => u.name === canonical || u.abbr === canonical)
+}
+
+const specSuggestions = computed<ParsedSpec[]>(() => {
+  if (basicEditForm.value.spec_amount && basicEditForm.value.spec_amount > 0) return []
+  return parseSpecs(basicEditForm.value.name).slice(-3).reverse()
+})
+function adoptSpec(s: ParsedSpec) {
+  // 只填「数量 + 标准单位」；包装单位由人在下拉里选（名称里一般不会写「一袋」）
+  basicEditForm.value.spec_amount = s.amount
+  const row = findSpecUnit(specUnitOptions.value, s.unit)
+  if (row) basicEditForm.value.spec_unit_id = row.id
+}
+
+/** 编辑态初值：商品「默认单位」自定义行（如 1袋=1.2kg）反推包装单位（仅填空位）。 */
+async function loadSpecPackageFromUnits(productId: number) {
+  try {
+    const units = await api.get(`/entities/product/${productId}/units`)
+    const def = (units || []).find((u: any) =>
+      u?.is_default && u?.weight_per_unit != null && u?.weight_unit_id != null)
+    if (!def) return
+    const pack = packUnitOptions.value.find(u => u.name === def.unit_name)
+    if (pack && basicEditForm.value.spec_package_unit_id == null) {
+      basicEditForm.value.spec_package_unit_id = pack.id
+    }
+    if (basicEditForm.value.spec_amount == null) {
+      basicEditForm.value.spec_amount = Number(def.weight_per_unit)
+    }
+    if (basicEditForm.value.spec_unit_id == null) {
+      basicEditForm.value.spec_unit_id = def.weight_unit_id
+    }
+  } catch { /* 拉不到就留空 */ }
+}
+
+/** 保存后：把规格三元组 upsert 为商品自定义默认单位（同名更新/新建）；三元组不全则不动。 */
+async function syncSpecPackageOverride(productId: number) {
+  const packRow = packUnitOptions.value.find(u => u.id === basicEditForm.value.spec_package_unit_id)
+  const stdRow = specUnitOptions.value.find(u => u.id === basicEditForm.value.spec_unit_id)
+  const amount = basicEditForm.value.spec_amount
+  if (!packRow || !stdRow || !amount || amount <= 0) return
+  try {
+    const units = await api.get(`/entities/product/${productId}/units`)
+    const existing = (units || []).find((u: any) => u?.unit_name === packRow.name)
+    if (existing?.id) {
+      await api.put(`/entities/product/${productId}/units/${existing.id}`, {
+        weight_per_unit: Number(amount),
+        weight_unit_id: stdRow.id,
+        weight_unit_override_id: null,
+        is_default: true,
+      })
+    } else {
+      await api.post(`/entities/product/${productId}/units`, {
+        unit_name: packRow.name,
+        weight_per_unit: Number(amount),
+        weight_unit_id: stdRow.id,
+        is_default: true,
+        source: 'manual',
+      })
+    }
+  } catch { /* 同步失败不阻塞商品保存 */ }
+}
+
+// ==================== 创建同组变体（普通/有机/霜打菜式批量建档） ====================
+// 档名一行一个；名称 = 剥规格基底 + 档名 + 源规格后缀；复制规格、不复制条码/别名；
+// 源商品无组时以基底名建组（源商品为初始成员），变体统一挂入。营养走组层填一次。
+const showVariantsDialog = ref(false)
+const variantsInput = ref('')
+const creatingVariants = ref(false)
+const variantNames = computed(() =>
+  variantsInput.value.split('\n').map(s => s.trim()).filter(Boolean),
+)
+
+function openVariantsDialog() {
+  variantsInput.value = ''
+  showVariantsDialog.value = true
+}
+
+async function createVariants() {
+  const source = product.value as any
+  if (!source || !variantNames.value.length) return
+  creatingVariants.value = true
+  try {
+    let groupId: number | null = source.spec_group_id ?? null
+    if (!groupId) {
+      const base = stripSpec(source.name) || source.name
+      const group = await api.post('/product-spec-groups', {
+        name: base,
+        ingredient_id: source.ingredient_id,
+        initial_product_id: source.id,
+      })
+      groupId = group.id
+    }
+    const hasSpec = source.spec_amount != null && source.spec_unit_id != null
+    const suffix = lastSpecSuffix(source.name)
+    const baseName = stripSpec(source.name) || source.name
+    let createdCount = 0
+    for (const variant of variantNames.value) {
+      const payload: any = {
+        name: [baseName, variant].join(' ') + (suffix ? ` ${suffix}` : ''),
+        ingredient_id: source.ingredient_id,
+      }
+      if (hasSpec) {
+        payload.spec_amount = Number(source.spec_amount)
+        payload.spec_unit_id = source.spec_unit_id
+      }
+      const created = await api.post('/products/entity', payload)
+      if (groupId) {
+        await api.put(`/products/entity/${created.id}`, { spec_group_id: groupId })
+      }
+      createdCount++
+    }
+    showVariantsDialog.value = false
+    showMessage(t('products.variantsCreated', { count: createdCount }), 'success')
+    // 刷新详情：组成员 chips 与组名即时可见
+    const refreshed = await api.get(`/products/entity/${productId.value}`)
+    product.value = refreshed
+  } catch (e: any) {
+    showMessage(getErrorMessage(e, t('products.saveProductFailed')), 'error')
+  } finally {
+    creatingVariants.value = false
+  }
+}
 
 async function loadSpecGroups() {
   const ingredientId = basicEditForm.value.ingredient_id
@@ -1919,7 +2181,7 @@ const editingNutrition = ref(false)
 const savingNutrition = ref(false)
 
 // 营养素定义：key 匹配后端 all_nutrients 的英文键名（能量行跟随用户能量单位偏好）
-const { energyUnit, priceUnitName, priceUnitLabel, massUnitLabel, convertFromJin } = useUserUnits()
+const { energyUnit, priceUnitName, priceUnitLabel, massUnitLabel, convertFromJin, massJinNote } = useUserUnits()
 const NUTRIENT_DEFINITIONS = computed(() => buildNutrientDefinitions(energyUnit.value))
 
 // 营养素同义键映射：将别名 key 映射到标准 key，避免编辑时重复
@@ -1940,9 +2202,11 @@ const MASS_TO_GRAMS: Record<string, number> = {
   'μg': 0.000001,
 }
 
+// 换算系数 = 1 个单位折合多少 kcal（1 kcal = 4.184 kJ）。此前写成 kcal:1 / kJ:4.184，
+// 与下方「value * F[from] / F[to]」的算法方向相反：切换单位时 kJ→kcal 会乘 4.184。
 const ENERGY_FACTORS: Record<string, number> = {
   'kcal': 1,
-  'kJ': 4.184,
+  'kJ': 1 / 4.184,
 }
 
 // 查找营养素定义
@@ -3492,12 +3756,17 @@ const startEditBasicInfo = () => {
     barcodes: [...(product.value.barcodes || [])],
     spec_group_id: product.value.spec_group_id ?? null,
     ingredient_id: product.value.ingredient_id || null,
+    spec_amount: (product.value as any).spec_amount != null ? Number((product.value as any).spec_amount) : null,
+    spec_unit_id: (product.value as any).spec_unit_id ?? null,
+    spec_package_unit_id: null,
     tags: [...(product.value.tags || [])],
     aliases: [...(product.value.aliases || [])],
     priceWeight: (product.value as any).price_weight ?? 50,
     myWeight: null,
     globalWeightReadOnly: (product.value as any).price_weight ?? 50,
   }
+  loadSpecUnitOptions()
+  loadSpecPackageFromUnits(product.value.id)
   // 拉取当前用户生效权重（覆盖 > 全局）
   getProductMyWeight(product.value.id).then((res: any) => {
     basicEditForm.value.globalWeightReadOnly = res.global_weight
@@ -3560,6 +3829,8 @@ const saveBasicInfo = async () => {
       tags: basicEditForm.value.tags,
       aliases: basicEditForm.value.aliases,
       spec_group_id: basicEditForm.value.spec_group_id ?? null,
+      spec_amount: basicEditForm.value.spec_amount,
+      spec_unit_id: basicEditForm.value.spec_unit_id,
     }
     const previousBarcodes = [...(product.value?.barcodes || [])]
     // 全局 price_weight 仅管理员可改（后端也会剔除普通用户的）
@@ -3643,6 +3914,8 @@ const saveBasicInfo = async () => {
       // 重新加载详情，刷新 pending_proposal 以显示草稿覆盖（横幅+字段覆盖）
       await loadData()
     }
+    // 包装单位换算（袋=1.2kg）→ 商品自定义默认单位（同名更新/新建；不阻塞保存）
+    await syncSpecPackageOverride(productId.value)
   } catch (e: any) {
     showMessage(e.response?.data?.detail || e.message || t('products.saveFailed'), 'error')
   } finally {
@@ -3772,6 +4045,25 @@ const addEmptyNutrientRow = () => {
     unit: 'g',
     units: ['g', 'mg', 'μg', 'kcal', 'kJ', 'IU'],
   })
+}
+
+/** 拍照识别结果替换编辑行与基准（只改表单，保存仍走 saveNutritionEdit）。 */
+const applyNutritionScan = (result: NutritionLabelScanResult) => {
+  if (!result.nutrients.length) return
+  nutritionEditItems.value = result.nutrients.map(item => {
+    const def = item.key ? findNutrientDef(item.key) : undefined
+    const units = def ? [...def.units] : [...new Set([item.unit, 'g', 'mg', 'μg', 'kcal', 'kJ', 'IU'])]
+    const fitted = coerceNutrientUnit(item.value, item.unit, units)
+    return {
+      key: def ? def.key : '',
+      name: def ? def.label : item.name,
+      value: fitted.value,
+      unit: fitted.unit,
+      // 折不到候选单位（如 IU）：把标签上的单位补进候选，原样录入
+      units: fitted.allowed ? units : [fitted.unit, ...units],
+    }
+  })
+  nutritionBasis.value = { ...nutritionBasis.value, amount: result.basis.amount, unit: result.basis.unit }
 }
 
 const saveNutritionEdit = async () => {

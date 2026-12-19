@@ -616,7 +616,7 @@
               {{ record.product_name }}
             </v-list-item-title>
             <v-list-item-subtitle>
-              <div><PriceWithConvert :price="record.price" :currency="record.currency || 'CNY'" :exchange-rate="record.exchange_rate" /> / {{ formatQuantity(record.original_quantity, localeStore.effectiveFormatLocale) }} {{ record.original_unit }}
+              <div><PriceWithConvert :price="record.price" :currency="record.currency || 'CNY'" :exchange-rate="record.exchange_rate" /> / {{ formatQuantity(record.original_quantity, localeStore.effectiveFormatLocale) }} {{ record.original_unit }}<template v-if="massJinNote(record.original_quantity, record.original_unit)"> <span class="text-medium-emphasis">{{ t('prices.jinAnnotation', { value: massJinNote(record.original_quantity, record.original_unit) }) }}</span></template>
               <template v-if="record.merchant_name"> · {{ record.merchant_name }}</template></div>
               <div class="text-caption text-medium-emphasis mt-1">
                 {{ formatToLocalDate(record.recorded_at) }}
@@ -867,7 +867,7 @@
           <div v-if="nutritionEditItems.length === 0" class="text-center py-4">
             <span class="text-caption text-medium-emphasis">{{ t('ingredients.noNutrients') }}</span>
           </div>
-          <div class="pa-3">
+          <div class="pa-3 d-flex align-center flex-wrap">
             <v-btn
               size="small"
               variant="tonal"
@@ -877,6 +877,7 @@
             >
               {{ t('ingredients.addNutrient') }}
             </v-btn>
+            <NutritionLabelScanButton class="ms-4" @scanned="applyNutritionScan" />
           </div>
         </v-card-text>
       </v-card>
@@ -978,9 +979,12 @@
             <span class="text-caption text-medium-emphasis">{{ t('ingredients.noNutrients') }}</span>
           </div>
           <div class="pa-3">
-            <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-plus" @click="addEmptyNutrientRow">
-              {{ t('ingredients.addNutrient') }}
-            </v-btn>
+            <div class="d-flex align-center flex-wrap mb-3">
+              <v-btn size="small" variant="tonal" color="primary" prepend-icon="mdi-plus" @click="addEmptyNutrientRow">
+                {{ t('ingredients.addNutrient') }}
+              </v-btn>
+              <NutritionLabelScanButton class="ms-4" @scanned="applyNutritionScan" />
+            </div>
             <div class="d-flex justify-end mt-3">
               <v-btn size="small" variant="text" @click="cancelEditNutrition">{{ t('ingredients.cancel') }}</v-btn>
               <v-btn size="small" color="primary" variant="text" :loading="savingNutrition" @click="saveNutritionEdit">{{ t('ingredients.save') }}</v-btn>
@@ -2351,6 +2355,8 @@ import { useUserCurrency } from '@/composables/useUserCurrency'
 import { formatMoney } from '@/utils/currency'
 import { loadCurrencies } from '@/utils/currency'
 import { buildNutrientDefinitions, defaultUnitForNutrientKey, orderNutrientDefsDefaultsFirst } from '@/composables/nutrientDefinitions'
+import NutritionLabelScanButton from '@/components/nutrition/NutritionLabelScanButton.vue'
+import { coerceNutrientUnit, type NutritionLabelScanResult } from '@/utils/nutritionLabelScan'
 import { useUserStore } from '@/stores/user'
 import PendingProposalBanner from '@/components/proposals/PendingProposalBanner.vue'
 import { usePendingProposals } from '@/composables/usePendingProposals'
@@ -2565,7 +2571,7 @@ const overlaidAliases = computed(() => {
 })
 
 // 用户级单位偏好（能量/质量/记价单位）——须在 editPriceForm 等引用前声明，否则触发 TDZ
-const { energyUnit, priceUnitName, massUnitLabel, massUnit } = useUserUnits()
+const { energyUnit, priceUnitName, massUnitLabel, massUnit, massJinNote } = useUserUnits()
 
 const overlaidServingWeight = computed(() => {
   if (pendingProposal.value?.action === 'update' && pendingProposal.value?.payload?.serving_weight !== undefined) {
@@ -3034,9 +3040,11 @@ const MASS_TO_GRAMS: Record<string, number> = {
 }
 
 // 能量单位换算表
+// 换算系数 = 1 个单位折合多少 kcal（1 kcal = 4.184 kJ）。此前写成 kcal:1 / kJ:4.184，
+// 与下方「value * F[from] / F[to]」的算法方向相反：切换单位时 kJ→kcal 会乘 4.184。
 const ENERGY_FACTORS: Record<string, number> = {
   'kcal': 1,
-  'kJ': 4.184,
+  'kJ': 1 / 4.184,
 }
 
 // 查找营养素定义
@@ -5448,6 +5456,25 @@ const addEmptyNutrientRow = () => {
     unit: 'g',
     units: ['g', 'mg', 'μg', 'kcal', 'kJ', 'IU'],
   })
+}
+
+/** 拍照识别结果替换编辑行与基准（只改表单，保存仍走 saveNutritionEdit）。 */
+const applyNutritionScan = (result: NutritionLabelScanResult) => {
+  if (!result.nutrients.length) return
+  nutritionEditItems.value = result.nutrients.map(item => {
+    const def = item.key ? findNutrientDef(item.key) : undefined
+    const units = def ? [...def.units] : [...new Set([item.unit, 'g', 'mg', 'μg', 'kcal', 'kJ', 'IU'])]
+    const fitted = coerceNutrientUnit(item.value, item.unit, units)
+    return {
+      key: def ? def.key : '',
+      name: def ? def.label : item.name,
+      value: fitted.value,
+      unit: fitted.unit,
+      // 折不到候选单位（如 IU）：把标签上的单位补进候选，原样录入
+      units: fitted.allowed ? units : [fitted.unit, ...units],
+    }
+  })
+  nutritionBasis.value = { ...nutritionBasis.value, amount: result.basis.amount, unit: result.basis.unit }
 }
 
 const saveNutritionEdit = async () => {

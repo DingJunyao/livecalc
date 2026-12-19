@@ -791,6 +791,14 @@
             density="compact"
             clearable
           />
+          <v-switch
+            v-model="unitPrefsForm.mass_jin_annotation"
+            color="primary"
+            :label="t('profile.massJinAnnotation')"
+            :hint="t('profile.massJinAnnotationHint')"
+            persistent-hint
+            density="compact"
+          />
         </v-card-text>
         <v-card-actions>
           <v-spacer />
@@ -1305,6 +1313,7 @@ const unitPrefsForm = ref({
   default_mass_unit_id: null as number | null,
   default_volume_unit_id: null as number | null,
   default_price_unit_id: null as number | null,
+  mass_jin_annotation: false,
 })
 
 const massUnitOptions = computed(() => unitOptionsAll.value.filter(u => u.unit_type === 'mass'))
@@ -1326,6 +1335,7 @@ async function openUnitPrefsDialog() {
     default_mass_unit_id: u?.unit_preferences?.mass_unit?.id ?? null,
     default_volume_unit_id: u?.unit_preferences?.volume_unit?.id ?? null,
     default_price_unit_id: u?.unit_preferences?.price_unit?.id ?? null,
+    mass_jin_annotation: u?.unit_preferences?.mass_jin_annotation === true,
   }
   if (!unitOptionsAll.value.length) {
     try {
@@ -1344,6 +1354,7 @@ async function saveUnitPrefs() {
       default_mass_unit_id: unitPrefsForm.value.default_mass_unit_id || null,
       default_volume_unit_id: unitPrefsForm.value.default_volume_unit_id || null,
       default_price_unit_id: unitPrefsForm.value.default_price_unit_id || null,
+      mass_jin_annotation: unitPrefsForm.value.mass_jin_annotation,
     })
     await userStore.fetchUser()
     unitPrefsDialog.value = false

@@ -1,8 +1,20 @@
 """OpenAI 兼容后端（兼容 DeepSeek/Ollama/各种代理）。
 
 batch_size 控制每批条数；prompt 要求模型按行返回与输入等长的译文。"""
+import base64
 import httpx
-from app.services.translate.base import FOOD_TRANSLATION_SYSTEM_PROMPT
+from typing import Sequence
+
+from app.services.translate.base import (
+    FOOD_TRANSLATION_SYSTEM_PROMPT,
+    ImagePart,
+)
+
+
+def image_data_url(image: ImagePart) -> str:
+    """图片 → data URL（OpenAI 兼容 vision 的 image_url 与 Codex SDK 共用）。"""
+    encoded = base64.b64encode(image.data).decode("ascii")
+    return f"data:{image.media_type};base64,{encoded}"
 
 
 class OpenAICompatTranslator:
@@ -43,6 +55,30 @@ class OpenAICompatTranslator:
                 {"role": "user", "content": prompt},
             ],
             "temperature": temperature,
+        }
+        data = await self._post_json(payload)
+        return data["choices"][0]["message"]["content"]
+
+    async def complete_with_image(
+        self, prompt: str, system_prompt: str, images: Sequence[ImagePart]
+    ) -> str:
+        """多模态补全：图片以 data URL 内嵌进 user 消息（OpenAI 兼容 vision 格式）。
+
+        与 complete 一样不传 max_tokens：部分兼容端点（推理模型 / 代理）对该字段
+        的命名与语义不一致，交给端点默认值。
+        """
+        content: list = [
+            {"type": "image_url", "image_url": {"url": image_data_url(image)}}
+            for image in images
+        ]
+        content.append({"type": "text", "text": prompt})
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": content},
+            ],
+            "temperature": 0.1,
         }
         data = await self._post_json(payload)
         return data["choices"][0]["message"]["content"]

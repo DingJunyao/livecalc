@@ -51,6 +51,7 @@ from app.api import exchange_rates  # 币种汇率 API
 from app.api import storage_config  # 图片存储配置 API
 from app.api import barcode_config  # 条码服务配置 API
 from app.api import app_config  # 公开配置 / 法律文档 / 合规信息管理 API
+from app.api import nutrition_scan  # 拍照读营养成分表（AI vision）
 from app.core.database import Base, engine, get_db
 from app.core.exceptions import AppException, LocalizedAppException, LocalizedHTTPException
 from app.core.i18n import request_locale, translate, translate_format
@@ -804,6 +805,8 @@ app.include_router(meal_plans.router, prefix="/api/v1/meal-plans", dependencies=
 
 app.include_router(places.router, prefix="/api/v1/places", tags=["常用地点"])
 app.include_router(nutrition.router, prefix="/api/v1/nutrition", dependencies=[Depends(get_session_currency_override)], tags=["营养"])
+# 拍照读营养成分表（AI vision）：与 nutrition 同前缀，路径 /scan-label 不与其既有路由冲突
+app.include_router(nutrition_scan.router, prefix="/api/v1/nutrition", tags=["拍照读营养成分表"])
 app.include_router(recipes.router, prefix="/api/v1/recipes", dependencies=[Depends(get_session_currency_override)], tags=["菜谱"])
 app.include_router(reports.router, prefix="/api/v1/reports", dependencies=[Depends(get_session_currency_override)], tags=["报告"])
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["管理员"])

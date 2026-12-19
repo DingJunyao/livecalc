@@ -152,6 +152,7 @@
                 :custom-filter="() => true"
                 class="fill-row__product-search"
                 @update:search="onNewRowSearch(i, $event)"
+                @update:model-value="onNewRowProduct(i, $event)"
               >
                 <template #no-data>
                   <div v-if="row.searchText" class="fill-row__no-data">
@@ -267,6 +268,8 @@ import { useRouter } from 'vue-router'
 import { useMobileDrawerControl } from '@/composables/useMobileDrawer'
 import { api } from '@/api'
 import { fetchAllMerchants } from '@/api/merchants'
+import { fetchProductSpec, loadUnitInfoIndex } from '@/utils/entityUnits'
+import { defaultRecordQuantity } from '@/utils/pricePrefill'
 import PasteImportDialog from '@/components/prices/PasteImportDialog.vue'
 import BarcodeScannerDialog from '@/components/common/BarcodeScannerDialog.vue'
 import { lookupBarcode } from '@/utils/barcodeLookup'
@@ -571,6 +574,25 @@ function appendProductRow(product: { id: number; name: string }) {
   row.productName = product.name
   row.searchText = product.name
   void focusRowPrice(newRows.value.length - 1)
+}
+
+// 行级规格预填：新行选中商品后，数量按商品规格折算到当前行单位
+// （规格 > 1 个记价偏好单位折算 > 1；无规格时保持 1）。autocomplete 选项是
+// 精简对象不带规格字段，统一走商品详情取规格；行对象已替换/清空则丢弃结果。
+async function onNewRowProduct(index: number, product: any) {
+  if (!product || typeof product !== 'object' || !product.id) return
+  const row = newRows.value[index]
+  if (!row) return
+  const spec = await fetchProductSpec(product.id)
+  if (!spec || newRows.value[index] !== row) return
+  const unitIndex = await loadUnitInfoIndex()
+  if (newRows.value[index] !== row) return
+  row.quantity = defaultRecordQuantity({
+    spec,
+    currentUnit: row.unit,
+    prefUnitName: priceUnitName.value,
+    unitIndex,
+  })
 }
 
 async function focusRowPrice(index: number) {

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, JSON
+from sqlalchemy import Column, Integer, String, ForeignKey, JSON, Numeric
 from sqlalchemy.orm import relationship
 from app.core.base_model import AuditMixin
 from app.core.database import Base
@@ -14,6 +14,10 @@ class Product(Base, AuditMixin):
     barcode = Column(String(50), unique=True)
     image_url = Column(String(500))
     ingredient_id = Column(Integer, ForeignKey("ingredients.id"), nullable=False, index=True)
+    # 规格（净含量/包装量）：如 300g、500mL、3袋。新建时从名称解析预填，也可手动维护；
+    # 记价表单默认数量优先取它（无规格时按「1 个记价偏好单位」折算，见记价预填规则）
+    spec_amount = Column(Numeric(10, 3), nullable=True)
+    spec_unit_id = Column(Integer, ForeignKey("units.id", ondelete="SET NULL"), nullable=True)
     spec_group_id = Column(
         Integer,
         ForeignKey("product_spec_groups.id", ondelete="SET NULL"),

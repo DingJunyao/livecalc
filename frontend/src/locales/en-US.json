@@ -524,7 +524,18 @@
     "aiPolicyAllowByok": "Allow user-supplied API keys (BYOK)",
     "aiPolicyAllowCustomBaseUrl": "Allow custom endpoint URLs",
     "aiPolicyShowAiBadge": "Show the \"AI generated\" badge",
-    "aiPolicyNote": "For public services: use a registered domestic model endpoint and keep the content badge on; user preference text is sent to the configured model."
+    "aiPolicyNote": "For public services: use a registered domestic model endpoint and keep the content badge on; user preference text is sent to the configured model.",
+    "nutritionScanSection": "Nutrition label scanning (AI)",
+    "nutritionScanEnabled": "Enable label scanning",
+    "nutritionScanEnabledHint": "When enabled, users can photograph the nutrition label of packaged foods in the nutrition editor. Photos are sent to the model selected below; the server does not keep them.",
+    "nutritionScanProvider": "Recognition model provider",
+    "nutritionScanProviderHint": "Reads nutrition labels from photos; only enabled providers are listed",
+    "nutritionScanFollowMealPlan": "Follow meal recommendations ({provider})",
+    "nutritionScanProviderDisabledHint": "The selected provider is not enabled, so label scanning reports that the AI service is unavailable. Turn it on in the AI translation panel first.",
+    "nutritionScanTimeout": "Recognition timeout (seconds)",
+    "nutritionScanTimeoutHint": "Times out as a failure; the user can retry",
+    "nutritionScanDailyLimit": "Daily recognition limit",
+    "nutritionScanDailyLimitHint": "Per user, counting system-AI recognitions only (separate from meal recommendations); leave blank to follow the “Daily AI usage limit”"
   },
   "agent": {
     "errors": {
@@ -1283,7 +1294,9 @@
     "confirmPasswordMismatch": "The new passwords do not match",
     "passwordChanged": "Password changed and login state refreshed",
     "changeFailed": "Change failed: {message}",
-    "dataExportFailed": "Data export failed: {message}"
+    "dataExportFailed": "Data export failed: {message}",
+    "massJinAnnotation": "Annotate mass quantities in jin",
+    "massJinAnnotationHint": "Mass quantities on records show a jin note at exact half-jin steps, e.g. \"500 g (= 1 jin)\". Display only."
   },
   "profileAi": {
     "title": "AI recommendations",
@@ -1404,7 +1417,13 @@
     "comparisonEntityTypeInvalid": "Invalid entity_type",
     "heatmapEntityRequired": "Pick an ingredient or product for item heatmap",
     "notFound": "Record not found",
-    "specGroupHasMembers": "Spec group still has products"
+    "specGroupHasMembers": "Spec group still has products",
+    "nutritionScanUnavailable": "The AI service is not configured or unavailable, so label scanning cannot be used",
+    "nutritionScanDisabled": "Nutrition label scanning is turned off in local mode",
+    "nutritionScanBadImage": "The image could not be read; only JPEG, PNG, WebP and GIF images are supported",
+    "nutritionScanTooLarge": "The image is too large (over {max} MB); compress it and try again",
+    "nutritionScanNoLabel": "No nutrition label was found in the image; point the camera at the nutrition label on the package and retake",
+    "nutritionScanFailed": "No nutrition information could be recognised; check that the AI endpoint supports image recognition, or try a sharper photo taken straight at the label"
   },
   "localValues": {
     "newNameSuffix": " (new)",
@@ -1797,7 +1816,8 @@
     "noRecordsToSave": "No price records to save",
     "newProductsAdded": ", {count} new products added to history",
     "savedRecordsSuccess": "Saved {count} price records{hint}",
-    "savedRecordsPartial": "Save complete: {success} succeeded, {fail} failed"
+    "savedRecordsPartial": "Save complete: {success} succeeded, {fail} failed",
+    "jinAnnotation": " (= {value} jin)"
   },
   "products": {
     "title": "Products",
@@ -2069,7 +2089,20 @@
     "specGroupNoComparablePrice": "Cannot normalize to kg/L",
     "specGroupPickProduct": "Pick a product (name/nutrition inherited)",
     "specGroupEdit": "Edit spec group",
-    "specGroupUpdated": "Spec group updated"
+    "specGroupUpdated": "Spec group updated",
+    "specAdopt": "Use {amount} {unit}",
+    "specAmount": "Spec amount",
+    "specUnit": "Spec unit",
+    "specHint": "Pick the package unit (bag/box/bottle…) by hand; amount × spec unit (e.g. 1 bag = 1.2 kg) → saved as the default custom unit; leave blank for bulk goods",
+    "createVariants": "Create group variants",
+    "createVariantsHint": "Creates variant products in the same spec group for \"{name}\" (one tier per line)",
+    "variantsInputLabel": "Variant tiers",
+    "variantsInputPlaceholder": "Regular\nOrganic\nFrost-kissed",
+    "createVariantsNote": "Name = base + tier + source spec; copies spec & group, skips barcodes/aliases; fill group nutrition once",
+    "variantsCreated": "Created {count} variant products",
+    "aggregateByGroup": "Aggregate by spec group",
+    "groupVariantsCount": "{count} tiers on this page",
+    "specPackageUnit": "Package unit"
   },
   "favorites": {
     "title": "My Favorites",
@@ -3091,5 +3124,26 @@
       "user_ingredient_blacklist": "Private · personal blacklist",
       "blacklist_group_subscriptions": "Private · group subscriptions"
     }
+  },
+  "nutritionScan": {
+    "button": "Scan label",
+    "takePhoto": "Take photo",
+    "pickImage": "Choose image",
+    "cropTitle": "Frame the nutrition label",
+    "cropHint": "Drag the frame over the nutrition label on the package for a better result. The photo is sent to the AI service for this recognition only.",
+    "recognize": "Recognise",
+    "recognizing": "Recognising…",
+    "remaining": "{count} left today",
+    "limitReached": "Today's AI attempts are used up",
+    "applied": "Recognised {count} nutrients; check them before saving",
+    "productNameApplied": "Name filled in from the package as “{name}”; you can edit it",
+    "pickFailed": "Could not read the image; try another one",
+    "unitMissing": "not stated",
+    "warnValueUnreadable": "The value for “{name}” could not be read and was skipped",
+    "warnUnitUnknown": "The unit for “{name}” could not be read ({unit}) and it was skipped",
+    "warnDuplicate": "“{name}” appears more than once; only the first one was kept",
+    "warnBound": "“{name}” is labelled “{bound}”; entered as {value}, please check",
+    "warnUnreadable": "“{name}” could not be recognised; add it manually",
+    "warnBasisFallback": "The nutrition basis could not be read; filled in as per 100 g, please check"
   }
 }

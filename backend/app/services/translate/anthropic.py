@@ -1,6 +1,12 @@
 """Anthropic 兼容后端（messages API，base_url 可指向兼容端点）。"""
+import base64
 import httpx
-from app.services.translate.base import FOOD_TRANSLATION_SYSTEM_PROMPT
+from typing import Sequence
+
+from app.services.translate.base import (
+    FOOD_TRANSLATION_SYSTEM_PROMPT,
+    ImagePart,
+)
 from app.services.translate.openai_compat import OpenAICompatTranslator  # 复用 _build_prompt
 
 
@@ -38,6 +44,34 @@ class AnthropicTranslator:
             "temperature": temperature,
             "system": system_prompt,
             "messages": [{"role": "user", "content": prompt}],
+        }
+        data = await self._post_json(payload)
+        return "".join(
+            b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+
+    async def complete_with_image(
+        self, prompt: str, system_prompt: str, images: Sequence[ImagePart]
+    ) -> str:
+        """多模态补全（messages API 的 image content block + 文本）。"""
+        content: list = [
+            {
+                "type": "image",
+                "source": {
+                    "type": "base64",
+                    "media_type": image.media_type,
+                    "data": base64.b64encode(image.data).decode("ascii"),
+                },
+            }
+            for image in images
+        ]
+        content.append({"type": "text", "text": prompt})
+        payload = {
+            "model": self.model,
+            # 比 complete 的 2048 宽松：整张营养成分表的 JSON 输出可能上千 token
+            "max_tokens": 4096,
+            "temperature": 0.1,
+            "system": system_prompt,
+            "messages": [{"role": "user", "content": content}],
         }
         data = await self._post_json(payload)
         return "".join(

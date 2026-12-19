@@ -22,6 +22,7 @@ const DEFAULT_USER = {
     mass_unit: { id: 3, name: '?', abbreviation: '?' },
     volume_unit: null,
     price_unit: { id: 3, name: '?', abbreviation: '?' },
+    mass_jin_annotation: false,
   },
   region_id: null,
 }

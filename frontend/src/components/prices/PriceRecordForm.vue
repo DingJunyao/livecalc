@@ -155,8 +155,9 @@ import type { PriceRecord } from '@/types'
 import { getLocalDateString } from '@/utils/timezone'
 import { loadCurrencies, formatMoney } from '@/utils/currency'
 import { fallbackPriceUnitValues, localizedUnitLabel } from '@/utils/localDisplay'
-import { loadEntityUnitOptions } from '@/utils/entityUnits'
+import { loadEntityUnitOptions, fetchProductSpec, loadUnitInfoIndex } from '@/utils/entityUnits'
 import type { UnitOption } from '@/utils/entityUnits'
+import { defaultRecordQuantity } from '@/utils/pricePrefill'
 import {
   buildLinkEquivalents,
   mergeLinkUnits,
@@ -164,7 +165,6 @@ import {
 } from '@/utils/entityLinks'
 
 const { t } = useI18n()
-
 interface Props {
   modelValue: boolean
   record?: PriceRecord
@@ -301,9 +301,25 @@ onMounted(() => {
   loadCurrencies().then((list) => { currencies.value = list }).catch(() => {})
 })
 
-// 有商品 id 时合并该商品（及关联原料）的自定义单位；无商品 id 时回到全局单位
+// 有商品 id 时合并该商品（及关联原料）的自定义单位；无商品 id 时回到全局单位。
+// 同时做数量预填：商品规格 > 1 个记价偏好单位折算 > 1（编辑既有记录不动数量）。
+let specPrefillSequence = 0
+const applySpecPrefill = async (productId: number | null) => {
+  if (!productId || props.record) return
+  const sequence = ++specPrefillSequence
+  const [spec, unitIndex] = await Promise.all([fetchProductSpec(productId), loadUnitInfoIndex()])
+  if (sequence !== specPrefillSequence) return
+  if (effectiveProductId.value !== productId || props.record) return
+  form.quantity = defaultRecordQuantity({
+    spec,
+    currentUnit: form.unit,
+    prefUnitName: priceUnitName.value,
+    unitIndex,
+  })
+}
 watch(effectiveProductId, (productId) => {
   loadEntityUnits(productId)
+  applySpecPrefill(productId)
 }, { immediate: true })
 
 const saving = ref(false)

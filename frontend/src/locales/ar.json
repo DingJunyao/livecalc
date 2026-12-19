@@ -524,7 +524,18 @@
     "aiPolicyAllowByok": "السماح بمفاتيح المستخدم الخاصة (BYOK)",
     "aiPolicyAllowCustomBaseUrl": "السماح بعناوين نقاط نهاية مخصصة",
     "aiPolicyShowAiBadge": "إظهار شارة «مُنشأ بالذكاء الاصطناعي»",
-    "aiPolicyNote": "للخدمات العامة: استخدم نقطة نهاية نموذج محلي مرخصة وأبقِ شارة المحتوى مفعلة؛ يتم إرسال نص تفضيلات المستخدم إلى النموذج المُعد."
+    "aiPolicyNote": "للخدمات العامة: استخدم نقطة نهاية نموذج محلي مرخصة وأبقِ شارة المحتوى مفعلة؛ يتم إرسال نص تفضيلات المستخدم إلى النموذج المُعد.",
+    "nutritionScanSection": "التعرّف على ملصق التغذية بالكاميرا (بالذكاء الاصطناعي)",
+    "nutritionScanEnabled": "تفعيل التعرّف بالكاميرا",
+    "nutritionScanEnabledHint": "عند التفعيل، يمكن للمستخدمين تصوير ملصق التغذية للأغذية المعبأة في محرر التغذية. تُرسل الصور إلى النموذج المحدد أدناه، ولا يحتفظ الخادم بها.",
+    "nutritionScanProvider": "مزود نموذج التعرّف",
+    "nutritionScanProviderHint": "يُستخدم لقراءة ملصق التغذية من الصور؛ تُعرض المزودات المفعّلة فقط",
+    "nutritionScanFollowMealPlan": "متابعة توصيات الوجبات ({provider})",
+    "nutritionScanProviderDisabledHint": "المزود المحدد غير مفعّل، لذا سيُظهر التعرّف بالكاميرا أن خدمة الذكاء الاصطناعي غير متاحة. فعّل مفتاحه من لوحة ترجمة الذكاء الاصطناعي أولاً.",
+    "nutritionScanTimeout": "مهلة التعرّف (ثوانٍ)",
+    "nutritionScanTimeoutHint": "تنتهي بفشل ويمكن للمستخدم إعادة المحاولة",
+    "nutritionScanDailyLimit": "الحد اليومي للتعرّف",
+    "nutritionScanDailyLimitHint": "يُحسب لكل مستخدم، لتعرّفات ذكاء النظام فقط (منفصل عن توصيات الوجبات)؛ اتركه فارغاً لمتابعة «الحد اليومي لاستخدام الذكاء الاصطناعي»"
   },
   "agent": {
     "errors": {
@@ -1283,7 +1294,9 @@
     "confirmPasswordMismatch": "كلمتا المرور الجديدتان غير متطابقتين",
     "passwordChanged": "تم تغيير كلمة المرور وتحديث حالة تسجيل الدخول",
     "changeFailed": "فشل التعديل: {message}",
-    "dataExportFailed": "فشل تصدير البيانات: {message}"
+    "dataExportFailed": "فشل تصدير البيانات: {message}",
+    "massJinAnnotation": "إظهار الجين للكميات الكتلية",
+    "massJinAnnotationHint": "تظهر الكميات الكتلية في السجلات بتحويل الجين عند نصف الجين بالضبط، مثل \"500 غ (= 1 جان)\". للعرض فقط."
   },
   "profileAi": {
     "title": "التوصيات بالذكاء الاصطناعي",
@@ -1404,7 +1417,13 @@
     "comparisonEntityTypeInvalid": "entity_type غير صالح",
     "heatmapEntityRequired": "اختر مادة أو منتجًا للخريطة الحرارية",
     "notFound": "لم يتم العثور على السجل",
-    "specGroupHasMembers": "لا يمكن حذف المجموعة لوجود منتجات"
+    "specGroupHasMembers": "لا يمكن حذف المجموعة لوجود منتجات",
+    "nutritionScanUnavailable": "خدمة الذكاء الاصطناعي غير مُهيأة أو غير متاحة، لذا لا يمكن التعرّف بالكاميرا",
+    "nutritionScanDisabled": "التعرّف على ملصق التغذية بالكاميرا غير مفعّل في الوضع المحلي",
+    "nutritionScanBadImage": "تعذّرت قراءة الصورة؛ يتم دعم صور JPEG وPNG وWebP وGIF فقط",
+    "nutritionScanTooLarge": "حجم الصورة كبير جدًا (أكثر من {max} ميجابايت)، يرجى ضغطها والمحاولة مجددًا",
+    "nutritionScanNoLabel": "لم يتم العثور على ملصق التغذية في الصورة، وجّه الكاميرا نحو ملصق التغذية على العبوة وأعد التصوير",
+    "nutritionScanFailed": "تعذّر التعرّف على معلومات التغذية، تحقق من أن نقطة الذكاء الاصطناعي تدعم التعرف على الصور، أو جرّب صورة أوضح ملتقطة بشكل مباشر للملصق"
   },
   "localValues": {
     "newNameSuffix": " (جديد)",
@@ -1797,7 +1816,8 @@
     "noRecordsToSave": "لا توجد سجلات أسعار لحفظها",
     "newProductsAdded": "، أُضيف {count} منتجًا جديدًا إلى السجل",
     "savedRecordsSuccess": "تم حفظ {count} سجل أسعار{hint}",
-    "savedRecordsPartial": "اكتمل الحفظ: نجح {success} وفشل {fail}"
+    "savedRecordsPartial": "اكتمل الحفظ: نجح {success} وفشل {fail}",
+    "jinAnnotation": " (= {value} جان)"
   },
   "products": {
     "title": "إدارة المنتجات",
@@ -2069,7 +2089,20 @@
     "specGroupNoComparablePrice": "لا يمكن التحويل إلى kg/L",
     "specGroupPickProduct": "اختر منتجاً (يُنسخ الاسم/التغذية)",
     "specGroupEdit": "تعديل مجموعة الأحجام",
-    "specGroupUpdated": "تم تحديث مجموعة الأحجام"
+    "specGroupUpdated": "تم تحديث مجموعة الأحجام",
+    "specAdopt": "استخدام {amount} {unit}",
+    "specAmount": "كمية المواصفة",
+    "specUnit": "وحدة المواصفة",
+    "specHint": "اختر وحدة العبوة (كيس/علبة/زجاجة…) يدويًا؛ الكمية × وحدة المواصفة (مثل 1 كيس = 1.2 كجم) → تُحفظ كوحدة مخصصة افتراضية؛ اتركها فارغة للسائب",
+    "createVariants": "إنشاء متغيرات المجموعة",
+    "createVariantsHint": "سينشئ منتجات متغيرة في نفس مجموعة المواصفات لـ\"{name}\" (فئة واحدة لكل سطر)",
+    "variantsInputLabel": "فئات المتغيرات",
+    "variantsInputPlaceholder": "عادي\nعضوي\nمستوي بالصقيع",
+    "createVariantsNote": "الاسم = الأساس + الفئة + مواصفة الأصل؛ ينسخ المواصفة والمجموعة ويستثني الباركودات والأسماء البديلة؛ تُملأ تغذية المجموعة مرة واحدة",
+    "variantsCreated": "تم إنشاء {count} منتج متغير",
+    "aggregateByGroup": "التجميع حسب مجموعة المواصفات",
+    "groupVariantsCount": "{count} فئة في هذه الصفحة",
+    "specPackageUnit": "وحدة العبوة"
   },
   "favorites": {
     "title": "مفضلاتي",
@@ -3091,5 +3124,26 @@
       "user_ingredient_blacklist": "خصوصية · الحظر الشخصي",
       "blacklist_group_subscriptions": "خصوصية · اشتراكات المجموعات"
     }
+  },
+  "nutritionScan": {
+    "button": "التعرّف بالكاميرا",
+    "takePhoto": "التقاط صورة",
+    "pickImage": "اختيار صورة",
+    "cropTitle": "تحديد ملصق التغذية",
+    "cropHint": "اسحب الإطار ليغطي ملصق التغذية على العبوة للحصول على نتيجة أفضل. تُرسل الصورة إلى خدمة الذكاء الاصطناعي لهذا التعرّف فقط.",
+    "recognize": "بدء التعرّف",
+    "recognizing": "جارٍ التعرّف…",
+    "remaining": "المتبقي اليوم: {count}",
+    "limitReached": "استُنفدت محاولات الذكاء الاصطناعي اليوم",
+    "applied": "تم التعرّف على {count} عنصرًا غذائيًا، يرجى التحقق منها قبل الحفظ",
+    "productNameApplied": "تمت تعبئة الاسم من العبوة «{name}»، يمكنك تعديله",
+    "pickFailed": "تعذّرت قراءة الصورة، جرّب صورة أخرى",
+    "unitMissing": "غير مذكور",
+    "warnValueUnreadable": "تعذّرت قراءة قيمة «{name}» ولم تُسجّل",
+    "warnUnitUnknown": "تعذّرت قراءة وحدة «{name}» ({unit}) ولم تُسجّل",
+    "warnDuplicate": "«{name}» مذكور أكثر من مرة، تم الاحتفاظ بالأول فقط",
+    "warnBound": "«{name}» مذكور بحد «{bound}»، سُجّل بقيمة {value}، يرجى التحقق",
+    "warnUnreadable": "لم يتم التعرف على «{name}»، يرجى إضافته يدويًا",
+    "warnBasisFallback": "تعذّرت قراءة أساس التغذية، تمت تعبئته «لكل 100 غ»، يرجى التحقق"
   }
 }

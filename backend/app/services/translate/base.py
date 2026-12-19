@@ -1,5 +1,6 @@
 """翻译后端抽象接口与共享资源。"""
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Protocol, Sequence
 
 # 食材描述翻译专用系统提示（AI 后端复用）
 FOOD_TRANSLATION_SYSTEM_PROMPT = """你是食材翻译专家。把英文 USDA 食材描述翻译成简洁中文，用括号补充关键修饰（部位/状态/加工）。
@@ -31,3 +32,19 @@ class Translator(Protocol):
     async def health_check(self) -> bool:
         """验证配置是否可用（测试连接）。"""
         ...
+
+    async def complete_with_image(
+        self, prompt: str, system_prompt: str, images: Sequence["ImagePart"]
+    ) -> str:
+        """多模态补全（图片 + 文本），如拍照读营养成分表；返回模型文本。"""
+        ...
+
+
+@dataclass(frozen=True)
+class ImagePart:
+    """发给多模态模型的一张图片：media_type 为 image/jpeg 等标准类型，data 为原始字节。
+
+    客户端负责压缩（后端不装图像库），服务端只做类型与大小校验。
+    """
+    media_type: str
+    data: bytes

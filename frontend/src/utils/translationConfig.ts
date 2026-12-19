@@ -43,6 +43,14 @@ export const DEFAULT_TRANSLATION_CONFIG: TranslationConfig = {
   },
   // 餐食推荐（AI 组合层）与 AI 使用策略（全局；用户级见 user_ai_settings）
   meal_plan: { provider: 'claude_code', timeout_seconds: 120 },
+  // 拍照读营养成分表（AI vision）：provider 留空 = 跟随 meal_plan.provider；
+  // daily_limit 为 null = 跟随 ai_policy.daily_ai_limit
+  nutrition_scan: {
+    enabled: true,
+    provider: '',
+    timeout_seconds: 90,
+    daily_limit: null,
+  },
   ai_policy: {
     default_method: 'system_ai',
     allow_user_choice: true,

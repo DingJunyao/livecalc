@@ -61,6 +61,11 @@ def _ai_section(db: Session) -> dict:
     meal_provider = (stored.get("meal_plan") or {}).get("provider")
     if meal_provider and meal_provider not in enabled_keys:
         enabled_keys.append(meal_provider)
+    # 拍照读营养成分表单独指定的 provider 同理（留空时跟随 meal_plan.provider，已在上面）
+    scan_cfg = stored.get("nutrition_scan") or {}
+    scan_provider = scan_cfg.get("provider")
+    if scan_provider and scan_provider not in enabled_keys:
+        enabled_keys.append(scan_provider)
 
     providers = []
     for key in enabled_keys:
@@ -80,6 +85,9 @@ def _ai_section(db: Session) -> dict:
         "allow_user_choice": bool(policy.get("allow_user_choice")),
         "daily_limit": policy.get("daily_ai_limit"),
         "show_badge": bool(policy.get("show_ai_badge", True)),
+        # 拍照读营养成分表的功能开关（用户照片会发给 AI 服务商）；逐用户的可用性
+        # 由 GET /nutrition/scan-label 给出
+        "nutrition_scan_enabled": scan_cfg.get("enabled") is not False,
         "providers": providers,
     }
 

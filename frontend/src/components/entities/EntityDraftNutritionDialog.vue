@@ -66,16 +66,18 @@
             @click="removeRow(index)"
           />
         </div>
-        <v-btn
-          size="small"
-          variant="tonal"
-          color="primary"
-          prepend-icon="mdi-plus"
-          class="mt-2"
-          @click="addRow"
-        >
-          {{ t('products.addNutrient') }}
-        </v-btn>
+        <div class="d-flex align-center flex-wrap mt-2">
+          <v-btn
+            size="small"
+            variant="tonal"
+            color="primary"
+            prepend-icon="mdi-plus"
+            @click="addRow"
+          >
+            {{ t('products.addNutrient') }}
+          </v-btn>
+          <NutritionLabelScanButton class="ms-2" @scanned="applyScan" />
+        </div>
       </v-card-text>
       <v-card-actions class="pa-4 pt-0">
         <v-spacer />
@@ -93,6 +95,8 @@ import { buildNutrientDefinitions, orderNutrientDefsDefaultsFirst } from '@/comp
 import { useUserUnits } from '@/composables/useUserUnits'
 import type { EntityDraftNutrient } from '@/utils/entityDraftPlan'
 import NutritionBasisField from '@/components/nutrition/NutritionBasisField.vue'
+import NutritionLabelScanButton from '@/components/nutrition/NutritionLabelScanButton.vue'
+import { coerceNutrientUnit, type NutritionLabelScanResult } from '@/utils/nutritionLabelScan'
 import { loadNutritionBasisUnitOptions } from '@/utils/entityUnits'
 import {
   buildDefaultNutrientRows,
@@ -126,6 +130,8 @@ const emit = defineEmits<{
   (e: 'update:amount', value: number): void
   (e: 'update:unit', value: string): void
   (e: 'save'): void
+  /** 拍照识别完成：父组件可据 product_name 预填实体名 */
+  (e: 'scan', result: NutritionLabelScanResult): void
 }>()
 
 const { t } = useI18n()
@@ -248,5 +254,26 @@ function onNutrientChange(index: number, value: any) {
     if (!row.units.includes(row.unit)) row.units = [row.unit || 'g', ...DEFAULT_UNITS]
   }
   emitRows()
+}
+
+/** 拍照识别结果替换当前行 + 基准（只改草稿，保存仍走原链路）。 */
+function applyScan(result: NutritionLabelScanResult) {
+  rows.value = result.nutrients.map(item => {
+    const def = defs.value.find(entry => entry.key === item.key)
+    const units = def ? [...def.units] : [...new Set([item.unit, ...DEFAULT_UNITS])]
+    const fitted = coerceNutrientUnit(item.value, item.unit, units)
+    return {
+      key: def ? def.key : '',
+      name: def ? def.label : item.name,
+      value: fitted.value,
+      unit: fitted.unit,
+      // 折不到候选单位（如 IU）：把标签上的单位补进候选，原样录入
+      units: fitted.allowed ? units : [fitted.unit, ...units],
+    }
+  })
+  emitRows()
+  emit('update:amount', result.basis.amount)
+  emit('update:unit', result.basis.unit)
+  emit('scan', result)
 }
 </script>

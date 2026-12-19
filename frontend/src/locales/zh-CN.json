@@ -524,7 +524,18 @@
     "aiPolicyAllowByok": "允许用户自备密钥（BYOK）",
     "aiPolicyAllowCustomBaseUrl": "允许用户自定义端点地址",
     "aiPolicyShowAiBadge": "界面显示「AI 生成」标识",
-    "aiPolicyNote": "面向公众提供服务时：请使用已备案的境内模型端点、保持内容标识开启；用户偏好文本会发送给所配置的模型。"
+    "aiPolicyNote": "面向公众提供服务时：请使用已备案的境内模型端点、保持内容标识开启；用户偏好文本会发送给所配置的模型。",
+    "nutritionScanSection": "拍照读营养成分表（AI 识别）",
+    "nutritionScanEnabled": "开放拍照识别",
+    "nutritionScanEnabledHint": "开启后，用户在营养编辑器里可以拍照识别预包装食品的营养成分表。照片会发送给下方所选的模型服务，服务器不保存照片。",
+    "nutritionScanProvider": "识别模型 provider",
+    "nutritionScanProviderHint": "用于识别照片里的营养成分表；只列出已启用的 provider",
+    "nutritionScanFollowMealPlan": "跟随餐食推荐（{provider}）",
+    "nutritionScanProviderDisabledHint": "所选 provider 还未启用，拍照识别会提示「AI 服务不可用」；请先在「AI 翻译」面板打开它的开关。",
+    "nutritionScanTimeout": "单次识别超时（秒）",
+    "nutritionScanTimeoutHint": "超时提示失败，用户可重试",
+    "nutritionScanDailyLimit": "每日识别次数上限",
+    "nutritionScanDailyLimitHint": "按用户计，只统计系统 AI 的识别次数（与餐食推荐各算各的）；留空则跟随「每日 AI 次数上限」"
   },
   "agent": {
     "errors": {
@@ -1283,7 +1294,9 @@
     "confirmPasswordMismatch": "两次输入的新密码不一致",
     "passwordChanged": "密码已修改，登录态已刷新",
     "changeFailed": "修改失败：{message}",
-    "dataExportFailed": "数据导出失败：{message}"
+    "dataExportFailed": "数据导出失败：{message}",
+    "massJinAnnotation": "质量数量附注斤",
+    "massJinAnnotationHint": "记录里的质量类数量在整半斤时附注换算，如「500g（= 1 斤）」；仅影响显示，不改记录"
   },
   "profileAi": {
     "title": "AI 推荐",
@@ -1404,7 +1417,13 @@
     "comparisonEntityTypeInvalid": "entity_type 无效",
     "heatmapEntityRequired": "单品热力图必须选择原料或商品",
     "notFound": "未找到相关记录",
-    "specGroupHasMembers": "规格组下仍有商品，无法删除"
+    "specGroupHasMembers": "规格组下仍有商品，无法删除",
+    "nutritionScanUnavailable": "AI 服务未配置或不可用，无法拍照识别",
+    "nutritionScanDisabled": "本地模式未开放拍照识别营养成分",
+    "nutritionScanBadImage": "图片无法识别，仅支持 JPEG、PNG、WebP、GIF 格式",
+    "nutritionScanTooLarge": "图片过大（超过 {max} MB），请压缩后重试",
+    "nutritionScanNoLabel": "图片里没有找到营养成分表，请对准包装上的营养成分表重拍",
+    "nutritionScanFailed": "未能识别出营养成分，请检查 AI 端点是否支持图片识别，或换一张更清晰、正对标签的照片重试"
   },
   "localValues": {
     "newNameSuffix": "(新)",
@@ -1797,7 +1816,8 @@
     "noRecordsToSave": "没有需要保存的价格记录",
     "newProductsAdded": "，新增 {count} 个商品已加入历史列表",
     "savedRecordsSuccess": "成功保存 {count} 条价格记录{hint}",
-    "savedRecordsPartial": "保存完成：{success} 成功，{fail} 失败"
+    "savedRecordsPartial": "保存完成：{success} 成功，{fail} 失败",
+    "jinAnnotation": "（= {value} 斤）"
   },
   "products": {
     "title": "商品管理",
@@ -2069,7 +2089,20 @@
     "specGroupNoComparablePrice": "无法按 kg/L 折算",
     "specGroupPickProduct": "选择商品（自动带入名称/营养）",
     "specGroupEdit": "编辑规格组",
-    "specGroupUpdated": "规格组已更新"
+    "specGroupUpdated": "规格组已更新",
+    "specAdopt": "采用 {amount}{unit}",
+    "specAmount": "规格数量",
+    "specUnit": "规格单位",
+    "specHint": "包装单位（袋/包/盒…）手动选好，数量×标准单位如 1袋=1.2kg → 写入自定义单位并设为默认；散装三项留空即可",
+    "createVariants": "创建同组变体",
+    "createVariantsHint": "将为「{name}」创建同规格组的变体商品（一行一个档名）",
+    "variantsInputLabel": "变体档名",
+    "variantsInputPlaceholder": "普通\n有机\n霜打菜",
+    "createVariantsNote": "名称 = 基底名 + 档名 + 源规格；复制规格与分组，不复制条码与别名；营养可在组层填一次",
+    "variantsCreated": "已创建 {count} 个变体商品",
+    "aggregateByGroup": "按规格组聚合",
+    "groupVariantsCount": "{count} 个档位（本页）",
+    "specPackageUnit": "包装单位"
   },
   "favorites": {
     "title": "我的收藏",
@@ -3091,5 +3124,26 @@
       "user_ingredient_blacklist": "他人隐私·个人黑名单",
       "blacklist_group_subscriptions": "他人隐私·分组订阅"
     }
+  },
+  "nutritionScan": {
+    "button": "拍照识别",
+    "takePhoto": "拍照",
+    "pickImage": "选择图片",
+    "cropTitle": "框选营养成分表",
+    "cropHint": "拖动框住包装上的营养成分表，识别更准。照片会发送给 AI 服务，只用于本次识别。",
+    "recognize": "开始识别",
+    "recognizing": "识别中…",
+    "remaining": "今日剩余 {count} 次",
+    "limitReached": "今天的 AI 使用次数已用完",
+    "applied": "已识别 {count} 项营养成分，请核对后保存",
+    "productNameApplied": "已按包装填入名称「{name}」，可修改",
+    "pickFailed": "读取图片失败，请换一张试试",
+    "unitMissing": "未标注",
+    "warnValueUnreadable": "「{name}」的数值无法辨认，未录入",
+    "warnUnitUnknown": "「{name}」的单位无法辨认（{unit}），未录入",
+    "warnDuplicate": "「{name}」重复出现，只保留了第一处",
+    "warnBound": "「{name}」标注的是「{bound}」，已按 {value} 录入，请核对",
+    "warnUnreadable": "「{name}」没有识别出来，请手动补充",
+    "warnBasisFallback": "营养基准无法辨认，已按「每 100 g」填写，请核对"
   }
 }

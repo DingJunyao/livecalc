@@ -1031,3 +1031,33 @@ msgstr "AI matching task started for all enabled groups; view progress on the Ag
 
 msgid "已触发 AI 匹配任务，可在 Agent 任务台查看进度"
 msgstr "AI matching task started; view progress on the Agent task board."
+
+msgid "管理员未开放拍照识别营养成分"
+msgstr "The administrator has not enabled nutrition label scanning"
+
+msgid "今天的 AI 使用次数已用完，明天再来吧～"
+msgstr "You have used up today's AI attempts; come back tomorrow~"
+
+msgid "你当前的 AI 使用方式是「规则组合」，不使用 AI，无法拍照识别"
+msgstr "Your AI method is set to rule-based (no AI), so label scanning is unavailable"
+
+msgid "AI 服务未配置或不可用，请联系管理员"
+msgstr "The AI service is not configured or unavailable; contact an administrator"
+
+msgid "当前的 AI 服务不支持图片识别"
+msgstr "The current AI service does not support image recognition"
+
+msgid "图片无法识别，仅支持 JPEG、PNG、WebP、GIF 格式"
+msgstr "The image could not be read; only JPEG, PNG, WebP and GIF images are supported"
+
+msgid "图片过大（超过 {max} MB），请压缩后重试"
+msgstr "The image is too large (over {max} MB); compress it and try again"
+
+msgid "AI 识别失败，请稍后重试"
+msgstr "AI recognition failed; try again later"
+
+msgid "图片里没有找到营养成分表，请对准包装上的营养成分表重拍"
+msgstr "No nutrition label was found in the image; point the camera at the nutrition label on the package and retake"
+
+msgid "未能识别出营养成分，请换一张更清晰、正对标签的照片重试"
+msgstr "No nutrition information could be recognised; try a sharper photo taken straight at the label"

@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { useUserStore } from '@/stores/user'
 import { CHINESE_JIN_NAME, COMMON_SI_FACTORS_TO_KILOGRAMS } from '@/data/localValues'
 import { localizedUnitLabel } from '@/utils/localDisplay'
+import { massJinAnnotationValue } from '@/utils/pricePrefill'
 
 export interface UnitPref {
   id: number
@@ -27,6 +28,14 @@ export function useUserUnits() {
   const priceUnitName = computed(() => priceUnit.value?.abbreviation ?? CHINESE_JIN_NAME)
   const massUnitLabel = computed(() => localizedUnitLabel(massUnitName.value))
   const priceUnitLabel = computed(() => localizedUnitLabel(priceUnitName.value))
+
+  // 质量类数量按斤附注显示（「500g（= 1 斤）」）：用户级开关，仅展示层
+  const massJinAnnotation = computed(() => up.value?.mass_jin_annotation === true)
+  /** 开关开且数量为整半斤时返回斤数文本（'1'/'0.5'），否则 null（调用方不渲染附注）。 */
+  const massJinNote = (quantity: number | string | null | undefined, unit: string | null | undefined): string | null => {
+    if (!massJinAnnotation.value) return null
+    return massJinAnnotationValue(quantity, unit)
+  }
 
   // 从「元/斤」折算到用户质量偏好单位（用于价格趋势/单价显示）。
   // si_factor：1 单位 = ? kg。元/X = 元/斤 × (si_factor_X / si_factor_斤)。
@@ -60,6 +69,8 @@ export function useUserUnits() {
     volumeUnitName,
     priceUnitName,
     priceUnitLabel,
+    massJinAnnotation,
+    massJinNote,
     toDisplayCalorie,
     fromDisplayCalorie,
     convertFromJin,

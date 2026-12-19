@@ -103,8 +103,8 @@ const saving = ref(false)
 const saveMessage = ref('')
 // 每个 provider 的测试结果在按钮旁就地显示（成功/失败 + 后端返回的 detail）
 const testResult = reactive<Record<string, { ok: boolean; detail: string }>>({})
-// 三个折叠面板默认全展开
-const openPanels = ref<number[]>([0, 1, 2])
+// 四个折叠面板默认全展开
+const openPanels = ref<number[]>([0, 1, 2, 3])
 
 // 组合层可选 provider：白名单 ∩ 当前「启用」开关 —— 随上方 AI provider 的开关**实时**变化，
 // 而不是写死四个或按已保存的配置（保存前的勾选也要立刻生效）。
@@ -143,6 +143,38 @@ const mealProviderDisabled = computed(() => {
   const current = config.value?.meal_plan?.provider
   return !!current && !enabledMealProviders.value.includes(current)
 })
+
+// 拍照读营养成分表：provider 留空 = 跟随餐食推荐的 provider；单独指定时只列已启用的
+const scanProviderItems = computed(() => {
+  const titleOf = (key: string) => AI_PROVIDERS.value.find((p) => p.key === key)?.title || key
+  const items = enabledMealProviders.value.map((key) => ({ title: titleOf(key), value: key }))
+  const current = config.value?.nutrition_scan?.provider
+  if (current && !items.some((item) => item.value === current)) {
+    items.push({
+      title: `${titleOf(current)}${t('adminAI.mealPlanProviderDisabled')}`,
+      value: current,
+    })
+  }
+  const mealProvider = config.value?.meal_plan?.provider
+  return [
+    {
+      title: t('adminAI.nutritionScanFollowMealPlan', { provider: titleOf(mealProvider) }),
+      value: '',
+    },
+    ...items,
+  ]
+})
+
+const scanProviderDisabled = computed(() => {
+  const current = config.value?.nutrition_scan?.provider
+  return !!current && !enabledMealProviders.value.includes(current)
+})
+
+// 每日识别次数：留空（null）= 跟随「每日 AI 次数上限」；不能用 v-model.number，清空后它会留下空串
+function setScanDailyLimit(value: unknown) {
+  const text = value == null ? '' : String(value).trim()
+  config.value.nutrition_scan.daily_limit = text === '' || !Number.isFinite(Number(text)) ? null : Number(text)
+}
 
 // 归一化后再渲染：配置缺 meal_plan / ai_policy 区块时（旧后端序列化或本地模式旧存档）
 // 模板里的 config.ai_policy.xxx 会抛 undefined，整页渲染失败。
@@ -323,6 +355,63 @@ async function save() {
           <p class="text-caption text-medium-emphasis mt-2">
             {{ t('adminAI.aiPolicyNote') }}
           </p>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel>
+        <v-expansion-panel-title>
+          <v-icon class="me-2">mdi-camera-outline</v-icon>{{ t('adminAI.nutritionScanSection') }}
+        </v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-switch
+            :label="t('adminAI.nutritionScanEnabled')"
+            v-model="config.nutrition_scan.enabled"
+            density="compact"
+            hide-details
+            class="mb-1"
+          />
+          <p class="text-caption text-medium-emphasis mb-3">
+            {{ t('adminAI.nutritionScanEnabledHint') }}
+          </p>
+          <v-row class="pa-2">
+            <v-col cols="12" sm="6">
+              <v-select
+                :label="t('adminAI.nutritionScanProvider')"
+                :items="scanProviderItems"
+                v-model="config.nutrition_scan.provider"
+                variant="outlined"
+                density="compact"
+                :hint="t('adminAI.nutritionScanProviderHint')"
+                persistent-hint
+              />
+              <p v-if="scanProviderDisabled" class="text-caption text-warning mt-1">
+                {{ t('adminAI.nutritionScanProviderDisabledHint') }}
+              </p>
+            </v-col>
+            <v-col cols="12" sm="6">
+              <v-text-field
+                :label="t('adminAI.nutritionScanTimeout')"
+                type="number"
+                v-model.number="config.nutrition_scan.timeout_seconds"
+                variant="outlined"
+                density="compact"
+                :hint="t('adminAI.nutritionScanTimeoutHint')"
+                persistent-hint
+              />
+            </v-col>
+            <v-col cols="12" sm="6">
+              <v-text-field
+                :label="t('adminAI.nutritionScanDailyLimit')"
+                type="number"
+                :model-value="config.nutrition_scan.daily_limit ?? ''"
+                @update:model-value="setScanDailyLimit"
+                variant="outlined"
+                density="compact"
+                :hint="t('adminAI.nutritionScanDailyLimitHint')"
+                persistent-hint
+              />
+            </v-col>
+          </v-row>
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>

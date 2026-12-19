@@ -302,6 +302,7 @@
       v-model:amount="draftNutritionBasis.amount"
       v-model:unit="draftNutritionBasis.unit"
       :target="t('common.entityIngredient')"
+      @scan="applyDraftNutritionScan"
     />
   </v-container>
 </template>
@@ -329,6 +330,7 @@ import FavoriteButton from '@/components/common/FavoriteButton.vue'
 import { usePendingProposals } from '@/composables/usePendingProposals'
 import EntityDraftUnitsDialog from '@/components/entities/EntityDraftUnitsDialog.vue'
 import EntityDraftNutritionDialog from '@/components/entities/EntityDraftNutritionDialog.vue'
+import type { NutritionLabelScanResult } from '@/utils/nutritionLabelScan'
 import { buildDraftNotices, persistEntityDrafts } from '@/utils/entityDrafts'
 import type { EntityDraftNutrient, EntityDraftUnit } from '@/utils/entityDraftPlan'
 import { DEFAULT_NUTRITION_BASIS } from '@/utils/nutritionBasis'
@@ -423,6 +425,11 @@ function resetDrafts() {
   draftUnits.value = []
   draftNutrients.value = []
   draftNutritionBasis.value = { ...DEFAULT_NUTRITION_BASIS }
+}
+
+/** 拍照识别带回的包装名称：名称栏还空着时预填（用户可改）。 */
+function applyDraftNutritionScan(result: NutritionLabelScanResult) {
+  if (!form.value.name.trim() && result.product_name) form.value.name = result.product_name
 }
 
 /** 本页只有一个 snackbar：有失败/跳过时优先展示它，否则展示保存结果。 */

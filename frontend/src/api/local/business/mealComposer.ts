@@ -219,13 +219,15 @@ ${singleLine}
   return { system, user }
 }
 
-/** 浏览器直连 AI（OpenAI 兼容 / Anthropic），返回首条文本；失败抛错。 */
+/** 浏览器直连 AI（OpenAI 兼容 / Anthropic），返回首条文本；失败抛错。
+ *  传 images 时走多模态格式（拍照读营养成分表用），不传时请求体与原来一致。 */
 export async function aiComplete(
   provider: 'openai' | 'anthropic',
   cfg: { apiKey: string; model: string; baseUrl?: string },
   system: string,
   user: string,
   timeoutMs = 120000,
+  images: Array<{ mediaType: string; base64: string }> = [],
 ): Promise<string> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -244,9 +246,21 @@ export async function aiComplete(
         },
         body: JSON.stringify({
           model: cfg.model,
-          max_tokens: 2048,
+          // 带图时整张营养成分表的 JSON 输出可能上千 token
+          max_tokens: images.length ? 4096 : 2048,
           system,
-          messages: [{ role: 'user', content: user }],
+          messages: [{
+            role: 'user',
+            content: images.length
+              ? [
+                  ...images.map(image => ({
+                    type: 'image',
+                    source: { type: 'base64', media_type: image.mediaType, data: image.base64 },
+                  })),
+                  { type: 'text', text: user },
+                ]
+              : user,
+          }],
         }),
       })
     } else {
@@ -262,7 +276,18 @@ export async function aiComplete(
           model: cfg.model,
           messages: [
             { role: 'system', content: system },
-            { role: 'user', content: user },
+            {
+              role: 'user',
+              content: images.length
+                ? [
+                    ...images.map(image => ({
+                      type: 'image_url',
+                      image_url: { url: `data:${image.mediaType};base64,${image.base64}` },
+                    })),
+                    { type: 'text', text: user },
+                  ]
+                : user,
+            },
           ],
         }),
       })

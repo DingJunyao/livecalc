@@ -277,6 +277,7 @@ addRoute('/nutrition/ingredients/:id/latest-price-by-merchant', { get: nutrition
 addRoute('/nutrition/ingredients/:id/product-weights', { get: nutrition.getProductWeights })
 addRoute('/nutrition/products/:id/nutrition', { get: nutrition.getProductNutrition, post: nutrition.updateProductNutrition })
 addRoute('/nutrition/search', { get: nutrition.searchNutrition })
+addRoute('/nutrition/scan-label', { get: nutrition.getNutritionScanStatus, post: nutrition.scanNutritionLabel })
 
 // ---- Blacklist ----
 addRoute('/blacklist/ingredient-ids', { get: blacklist.getEffectiveIngredientIds })

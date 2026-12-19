@@ -287,7 +287,8 @@ function initMap() {
     if (baiduCrs) {
       options.crs = baiduCrs
     } else {
-      console.warn('[HeatMapCanvas] Baidu CRS 不可用，回退 OSM')
+      // 开发日志用英文：控制台文案会被 check:i18n:sources 当成硬编码中文
+      console.warn('[HeatMapCanvas] Baidu CRS unavailable, falling back to OSM')
       currentEngine.value = 'osm'
     }
   }

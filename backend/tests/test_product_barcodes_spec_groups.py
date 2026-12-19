@@ -247,3 +247,89 @@ def test_update_spec_group_name(seed):
     assert resp.status_code == 200, resp.text
     listed = client.get("/api/v1/product-spec-groups", params={"ingredient_id": ing.id}).json()
     assert any(item["id"] == group["id"] and item["name"] == "新组名" for item in listed)
+
+
+# ==================== 商品规格字段（spec_amount / spec_unit_id） ====================
+
+@pytest.fixture()
+def spec_unit(db_session):
+    unit = Unit(name="规格测试克", abbreviation="specg", unit_type="mass", si_factor=1)
+    db_session.add(unit)
+    db_session.commit()
+    yield unit
+    db_session.query(Unit).filter(Unit.name == "规格测试克").delete()
+    db_session.commit()
+
+
+def test_create_product_with_spec_fields_returns_unit_name(seed, spec_unit):
+    ing, _ = seed
+    created = client.post(
+        "/api/v1/products/entity",
+        json={
+            "name": "有机菠菜 300g",
+            "ingredient_id": ing.id,
+            "spec_amount": 300,
+            "spec_unit_id": spec_unit.id,
+        },
+    )
+    assert created.status_code == 200, created.text
+    body = created.json()
+    assert float(body["spec_amount"]) == 300.0
+    assert body["spec_unit_id"] == spec_unit.id
+    assert body["spec_unit_name"] == "规格测试克"
+
+    listed = client.get("/api/v1/products/entity", params={"search": "有机菠菜"}).json()
+    row = next(item for item in listed["items"] if item["id"] == body["id"])
+    assert float(row["spec_amount"]) == 300.0
+    assert row["spec_unit_name"] == "规格测试克"
+
+    detail = client.get(f"/api/v1/products/entity/{body['id']}").json()
+    assert detail["spec_unit_name"] == "规格测试克"
+
+
+def test_update_spec_pair_normalization(seed, spec_unit):
+    """数量/单位成对语义：缺一半整体置空，成对则生效。"""
+    ing, product = seed
+
+    # 只传数量、库里无单位 → 整体置空
+    r = client.put(f"/api/v1/products/entity/{product.id}", json={"spec_amount": 500})
+    assert r.status_code == 200, r.text
+    assert r.json()["spec_amount"] is None
+    assert r.json()["spec_unit_id"] is None
+
+    # 数量 + 单位一起 → 生效
+    r = client.put(
+        f"/api/v1/products/entity/{product.id}",
+        json={"spec_amount": 300, "spec_unit_id": spec_unit.id},
+    )
+    assert r.status_code == 200, r.text
+    assert float(r.json()["spec_amount"]) == 300.0
+    assert r.json()["spec_unit_name"] == "规格测试克"
+
+    # 只清数量 → 成对置空（连带清单位）
+    r = client.put(f"/api/v1/products/entity/{product.id}", json={"spec_amount": None})
+    assert r.status_code == 200, r.text
+    assert r.json()["spec_unit_id"] is None
+
+
+def test_update_spec_rejects_unknown_or_wrong_type_unit(seed, db_session):
+    ing, product = seed
+    volume = Unit(name="规格测试毫升", abbreviation="specml", unit_type="volume", si_factor=0.001)
+    db_session.add(volume)
+    db_session.commit()
+
+    r = client.put(
+        f"/api/v1/products/entity/{product.id}",
+        json={"spec_amount": 300, "spec_unit_id": 999999},
+    )
+    assert r.status_code == 400
+
+    # volume 类型是允许的（规格可以是 mL）
+    r = client.put(
+        f"/api/v1/products/entity/{product.id}",
+        json={"spec_amount": 250, "spec_unit_id": volume.id},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["spec_unit_name"] == "规格测试毫升"
+    db_session.query(Unit).filter(Unit.name == "规格测试毫升").delete()
+    db_session.commit()
