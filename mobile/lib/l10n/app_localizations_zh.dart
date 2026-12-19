@@ -3636,4 +3636,147 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get productSpecGroupUpdated => '规格组已更新';
+
+  @override
+  String productSpecAdopt(Object amount, Object unit) {
+    return '采用 $amount$unit';
+  }
+
+  @override
+  String get productSpecAmount => '规格数量';
+
+  @override
+  String get productSpecUnit => '规格单位';
+
+  @override
+  String get productSpecUnitNone => '无';
+
+  @override
+  String get productSpecHint =>
+      '包装单位（袋/包/盒…）手动选好，数量×标准单位如 1袋=1.2kg → 写入自定义单位并设为默认；散装三项留空即可';
+
+  @override
+  String get productSpecPairRequired => '规格数量与单位需同时填写';
+
+  @override
+  String priceJinAnnotation(Object value) {
+    return '（= $value 斤）';
+  }
+
+  @override
+  String get unitPrefMassJinAnnotation => '质量数量附注斤';
+
+  @override
+  String get unitPrefMassJinAnnotationHint =>
+      '记录里的质量类数量在整半斤时附注换算，如「500g（= 1 斤）」；仅影响显示';
+
+  @override
+  String get productCreateVariants => '创建同组变体';
+
+  @override
+  String productCreateVariantsHint(Object name) {
+    return '将为「$name」创建同规格组的变体商品（一行一个档名）';
+  }
+
+  @override
+  String get productVariantsInputLabel => '变体档名';
+
+  @override
+  String get productVariantsInputPlaceholder => '普通\n有机\n霜打菜';
+
+  @override
+  String get productCreateVariantsNote =>
+      '名称 = 基底名 + 档名 + 源规格；复制规格与分组，不复制条码与别名';
+
+  @override
+  String productVariantsCreated(Object count) {
+    return '已创建 $count 个变体商品';
+  }
+
+  @override
+  String get productCreateVariantsFailed => '创建变体失败，请重试';
+
+  @override
+  String get productsAggregateByGroup => '按规格组聚合';
+
+  @override
+  String productsGroupVariantsCount(Object count) {
+    return '$count 个档位（本页）';
+  }
+
+  @override
+  String get productSpecPackageUnit => '包装单位';
+
+  @override
+  String get nutritionScanButton => '拍照识别';
+
+  @override
+  String get nutritionScanTakePhoto => '拍照';
+
+  @override
+  String get nutritionScanPickImage => '选择照片';
+
+  @override
+  String get nutritionScanCropTitle => '框选营养成分表';
+
+  @override
+  String get nutritionScanRecognizing => '识别中…';
+
+  @override
+  String nutritionScanRemaining(int count) {
+    return '今日剩余 $count 次';
+  }
+
+  @override
+  String get nutritionScanLimitReached => '今天的 AI 使用次数已用完';
+
+  @override
+  String nutritionScanApplied(int count) {
+    return '已识别 $count 项营养成分，请核对后保存';
+  }
+
+  @override
+  String nutritionScanProductNameApplied(Object name) {
+    return '已按包装填入名称「$name」，可修改';
+  }
+
+  @override
+  String get nutritionScanPickFailed => '读取图片失败，请换一张试试';
+
+  @override
+  String get nutritionScanFailed => '识别失败，请稍后重试';
+
+  @override
+  String get nutritionScanUnitMissing => '未标注';
+
+  @override
+  String get nutritionScanPrivacy => '照片会发送给 AI 服务，只用于本次识别';
+
+  @override
+  String nutritionScanWarnValueUnreadable(Object name) {
+    return '「$name」的数值无法辨认，未录入';
+  }
+
+  @override
+  String nutritionScanWarnUnitUnknown(Object name, Object unit) {
+    return '「$name」的单位无法辨认（$unit），未录入';
+  }
+
+  @override
+  String nutritionScanWarnDuplicate(Object name) {
+    return '「$name」重复出现，只保留了第一处';
+  }
+
+  @override
+  String nutritionScanWarnBound(Object name, Object bound, Object value) {
+    return '「$name」标注的是「$bound」，已按 $value 录入，请核对';
+  }
+
+  @override
+  String nutritionScanWarnUnreadable(Object name) {
+    return '「$name」没有识别出来，请手动补充';
+  }
+
+  @override
+  String get nutritionScanWarnBasisFallback => '营养基准无法辨认，已按「每 100 g」填写，请核对';
 }

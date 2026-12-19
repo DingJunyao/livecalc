@@ -2654,5 +2654,141 @@
   "productSpecGroupEdit": "Edit spec group",
   "@productSpecGroupEdit": {},
   "productSpecGroupUpdated": "Spec group updated",
-  "@productSpecGroupUpdated": {}
+  "@productSpecGroupUpdated": {},
+  "productSpecAdopt": "Use {amount} {unit}",
+  "@productSpecAdopt": {
+    "placeholders": {
+      "amount": {},
+      "unit": {}
+    }
+  },
+  "productSpecAmount": "Spec amount",
+  "@productSpecAmount": {},
+  "productSpecUnit": "Spec unit",
+  "@productSpecUnit": {},
+  "productSpecUnitNone": "None",
+  "@productSpecUnitNone": {},
+  "productSpecHint": "Pick the package unit (bag/box/bottle…) by hand; amount × spec unit (e.g. 1 bag = 1.2 kg) → saved as default custom unit; leave blank for bulk",
+  "@productSpecHint": {},
+  "productSpecPairRequired": "Spec amount and unit must be filled together",
+  "@productSpecPairRequired": {},
+  "priceJinAnnotation": " (= {value} jin)",
+  "@priceJinAnnotation": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "unitPrefMassJinAnnotation": "Annotate mass quantities in jin",
+  "@unitPrefMassJinAnnotation": {},
+  "unitPrefMassJinAnnotationHint": "Mass quantities on records show a jin note at exact half-jin steps, e.g. \"500 g (= 1 jin)\". Display only.",
+  "@unitPrefMassJinAnnotationHint": {},
+  "productCreateVariants": "Create group variants",
+  "@productCreateVariants": {},
+  "productCreateVariantsHint": "Creates variant products in the same spec group for \"{name}\" (one tier per line)",
+  "@productCreateVariantsHint": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "productVariantsInputLabel": "Variant tiers",
+  "@productVariantsInputLabel": {},
+  "productVariantsInputPlaceholder": "Regular\nOrganic\nFrost-kissed",
+  "@productVariantsInputPlaceholder": {},
+  "productCreateVariantsNote": "Name = base + tier + source spec; copies spec & group, skips barcodes/aliases",
+  "@productCreateVariantsNote": {},
+  "productVariantsCreated": "Created {count} variant products",
+  "@productVariantsCreated": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "productCreateVariantsFailed": "Failed to create variants, please retry",
+  "@productCreateVariantsFailed": {},
+  "productsAggregateByGroup": "Aggregate by spec group",
+  "@productsAggregateByGroup": {},
+  "productsGroupVariantsCount": "{count} tiers on this page",
+  "@productsGroupVariantsCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "productSpecPackageUnit": "Package unit",
+  "@productSpecPackageUnit": {},
+  "nutritionScanButton": "Scan label",
+  "@nutritionScanButton": {},
+  "nutritionScanTakePhoto": "Take photo",
+  "@nutritionScanTakePhoto": {},
+  "nutritionScanPickImage": "Choose photo",
+  "@nutritionScanPickImage": {},
+  "nutritionScanCropTitle": "Frame the nutrition label",
+  "@nutritionScanCropTitle": {},
+  "nutritionScanRecognizing": "Recognising…",
+  "@nutritionScanRecognizing": {},
+  "nutritionScanRemaining": "{count} left today",
+  "@nutritionScanRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nutritionScanLimitReached": "Today's AI attempts are used up",
+  "@nutritionScanLimitReached": {},
+  "nutritionScanApplied": "Recognised {count} nutrients; check them before saving",
+  "@nutritionScanApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nutritionScanProductNameApplied": "Name filled in from the package as “{name}”; you can edit it",
+  "@nutritionScanProductNameApplied": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "nutritionScanPickFailed": "Could not read the image; try another one",
+  "@nutritionScanPickFailed": {},
+  "nutritionScanFailed": "Recognition failed; try again later",
+  "@nutritionScanFailed": {},
+  "nutritionScanUnitMissing": "not stated",
+  "@nutritionScanUnitMissing": {},
+  "nutritionScanPrivacy": "The photo is sent to the AI service for this recognition only",
+  "@nutritionScanPrivacy": {},
+  "nutritionScanWarnValueUnreadable": "The value for “{name}” could not be read and was skipped",
+  "@nutritionScanWarnValueUnreadable": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "nutritionScanWarnUnitUnknown": "The unit for “{name}” could not be read ({unit}) and it was skipped",
+  "@nutritionScanWarnUnitUnknown": {
+    "placeholders": {
+      "name": {},
+      "unit": {}
+    }
+  },
+  "nutritionScanWarnDuplicate": "“{name}” appears more than once; only the first one was kept",
+  "@nutritionScanWarnDuplicate": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "nutritionScanWarnBound": "“{name}” is labelled “{bound}”; entered as {value}, please check",
+  "@nutritionScanWarnBound": {
+    "placeholders": {
+      "name": {},
+      "bound": {},
+      "value": {}
+    }
+  },
+  "nutritionScanWarnUnreadable": "“{name}” could not be recognised; add it manually",
+  "@nutritionScanWarnUnreadable": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "nutritionScanWarnBasisFallback": "The nutrition basis could not be read; filled in as per 100 g, please check",
+  "@nutritionScanWarnBasisFallback": {}
 }

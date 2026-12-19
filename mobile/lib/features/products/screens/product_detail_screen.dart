@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../core/layout/shell_app_bar.dart';
 import '../../../core/layout/shell_chrome.dart';
 import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
+import '../../../shared/utils/spec_parser.dart';
+import '../../../shared/widgets/mass_jin_note.dart';
 import '../../../shared/widgets/detail_two_column.dart';
 import '../../../shared/providers/calc_context_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,7 +42,10 @@ import '../repositories/product_repository.dart';
 
 class ProductDetailScreen extends ConsumerStatefulWidget {
   final int id;
-  const ProductDetailScreen({super.key, required this.id});
+
+  /// 测试注入：批量创建变体等直连仓储操作；缺省用真实实例。
+  final ProductRepository? repository;
+  const ProductDetailScreen({super.key, required this.id, this.repository});
 
   @override
   ConsumerState<ProductDetailScreen> createState() =>
@@ -49,10 +54,12 @@ class ProductDetailScreen extends ConsumerStatefulWidget {
 
 class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   bool _isFavorite = false;
+  late final ProductRepository _productRepository;
 
   @override
   void initState() {
     super.initState();
+    _productRepository = widget.repository ?? ProductRepository();
     Future.microtask(() {
       _loadFavorite();
       ref
@@ -345,6 +352,8 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 _openMergeDialog(notifier, product);
               } else if (v == 'split') {
                 _splitToIngredient(notifier, product);
+              } else if (v == 'variants') {
+                _createVariants(notifier, product, l10n);
               } else if (v == 'delete') {
                 _confirmDelete(notifier, product);
               }
@@ -362,6 +371,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               PopupMenuItem(
                 value: 'split',
                 child: Text(l10n.productSplitToIngredient),
+              ),
+              PopupMenuItem(
+                value: 'variants',
+                enabled: product.ingredientId != null,
+                child: Text(l10n.productCreateVariants),
               ),
               PopupMenuItem(
                 value: 'delete',
@@ -557,6 +571,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               onTap: () => Navigator.of(ctx).pop('split'),
             ),
             ListTile(
+              leading: const Icon(Icons.library_add),
+              title: Text(l10n.productCreateVariants),
+              onTap: () => Navigator.of(ctx).pop('variants'),
+            ),
+            ListTile(
               leading: const Icon(Icons.delete_outline),
               title: Text(l10n.journeyDeleteProductTitle),
               onTap: () => Navigator.of(ctx).pop('delete'),
@@ -572,8 +591,127 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       _openMergeDialog(notifier, product);
     } else if (action == 'split') {
       _splitToIngredient(notifier, product);
+    } else if (action == 'variants') {
+      _createVariants(notifier, product, l10n);
     } else if (action == 'delete') {
       _confirmDelete(notifier, product);
+    }
+  }
+
+  /// 创建同组变体（普通/有机/霜打菜式批量建档）：档名一行一个；
+  /// 名称 = 剥规格基底 + 档名 + 源规格后缀；复制规格、不复制条码/别名；
+  /// 源商品无组时以基底名建组（源商品为初始成员），变体统一挂入。
+  Future<void> _createVariants(
+    ProductDetailPageNotifier notifier,
+    Product product,
+    AppLocalizations l10n,
+  ) async {
+    final controller = TextEditingController();
+    final names = await showAppBottomSheet<List<String>>(
+      context: context,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          left: 16,
+          right: 16,
+          top: 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.productCreateVariants,
+                style: Theme.of(ctx).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              l10n.productCreateVariantsHint(product.name),
+              style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(ctx).colorScheme.outline),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLines: 4,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: l10n.productVariantsInputLabel,
+                hintText: l10n.productVariantsInputPlaceholder,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              l10n.productCreateVariantsNote,
+              style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(ctx).colorScheme.outline),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text(l10n.commonCancel),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () {
+                    final parsed = controller.text
+                        .split('\n')
+                        .map((s) => s.trim())
+                        .where((s) => s.isNotEmpty)
+                        .toList();
+                    if (parsed.isEmpty) return;
+                    Navigator.of(ctx).pop(parsed);
+                  },
+                  child: Text(l10n.commonSave),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+    if (names == null || names.isEmpty || !mounted) return;
+    final repo = _productRepository;
+    try {
+      final base = stripSpec(product.name).isNotEmpty
+          ? stripSpec(product.name)
+          : product.name;
+      var groupId = product.specGroupId;
+      if (groupId == null) {
+        final group = await repo.createSpecGroup(
+          name: base,
+          ingredientId: product.ingredientId!,
+          initialProductId: product.id,
+        );
+        groupId = group['id'] is int ? group['id'] as int : null;
+      }
+      final suffix = lastSpecSuffix(product.name);
+      var created = 0;
+      for (final variant in names) {
+        final createdProduct = await repo.createProduct(
+          name: [base, variant].join(' ') + (suffix.isEmpty ? '' : ' $suffix'),
+          ingredientId: product.ingredientId!,
+          specAmount: product.specAmount,
+          specUnitId: product.specUnitId,
+        );
+        if (groupId != null) {
+          await repo.setSpecGroup(createdProduct.id, groupId);
+        }
+        created++;
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.productVariantsCreated(created))),
+      );
+      await notifier.load();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.productCreateVariantsFailed)),
+      );
     }
   }
 
@@ -1018,6 +1156,13 @@ class _ProductBasicInfoCard extends StatelessWidget {
                   ],
                 ),
               ),
+            if (product.specAmount != null)
+              _ProductInfoRow(
+                icon: Icons.scale,
+                label: l10n.productSpecAmount,
+                value:
+                    '${product.specAmount == product.specAmount!.roundToDouble() ? product.specAmount!.round().toString() : product.specAmount}${product.specUnitName ?? ''}',
+              ),
             if (product.barcodes.isNotEmpty || (product.barcode?.isNotEmpty ?? false))
               _ProductInfoRow(
                 icon: Icons.barcode_reader,
@@ -1412,18 +1557,31 @@ class _ProductRecordRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${formatMoneyWithConvert(
-                    r.price,
-                    r.currency,
-                    currency,
-                    exchangeRate: r.exchangeRate,
-                  )} / ${_fmtQty(r.quantity)}'
-                  '${r.unit.isEmpty ? '' : ' ${r.unit}'}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      '${formatMoneyWithConvert(
+                        r.price,
+                        r.currency,
+                        currency,
+                        exchangeRate: r.exchangeRate,
+                      )} / ${_fmtQty(r.quantity)}'
+                      '${r.unit.isEmpty ? '' : ' ${r.unit}'}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    MassJinNote(
+                      quantity: r.quantity,
+                      unit: r.unit,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(

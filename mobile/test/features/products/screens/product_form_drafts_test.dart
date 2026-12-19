@@ -62,6 +62,8 @@ class _FakeProductRepository extends ProductRepository {
     String? barcode,
     List<String> aliases = const [],
     List<String> tags = const [],
+    double? specAmount,
+    int? specUnitId,
   }) async =>
       Product(id: 42, name: name);
 
@@ -83,6 +85,9 @@ class _FakeProductRepository extends ProductRepository {
     String? barcode,
     List<String>? aliases,
     List<String>? tags,
+    double? specAmount,
+    int? specUnitId,
+    bool includeSpec = false,
   }) async {
     updatedIngredientId = ingredientId;
     return ProductMutationResult(
@@ -382,7 +387,14 @@ void main() {
   testWidgets('新增商品页提供自定义单位与营养信息入口', (tester) async {
     await _pumpForm(tester, persister: _RecordingPersister());
 
-    expect(find.text('Custom units'), findsOneWidget);
+    // 规格区插入后按钮移出首屏：先滚动到懒构建完成再断言（同 _tapDraftTile 惯例）
+    var buttons = find.text('Custom units');
+    for (var i = 0; i < 8 && buttons.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      buttons = find.text('Custom units');
+    }
+    expect(buttons, findsOneWidget);
     expect(find.text('Nutrition'), findsOneWidget);
     expect(find.text('Fill in here; everything is saved together when you save the product'),
         findsOneWidget);

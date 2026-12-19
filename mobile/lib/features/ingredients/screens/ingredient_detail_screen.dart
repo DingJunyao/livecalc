@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/layout/shell_app_bar.dart';
 import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
+import '../../../shared/widgets/mass_jin_note.dart';
 import '../../../shared/widgets/detail_two_column.dart';
 import '../../../core/layout/shell_chrome.dart';
 import '../../../shared/providers/calc_context_provider.dart';
@@ -1765,18 +1766,31 @@ class _RecordRow extends StatelessWidget {
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text(
-                  '${formatMoneyWithConvert(
-                    r.price,
-                    r.currency,
-                    currency,
-                    exchangeRate: r.exchangeRate,
-                  )} / ${_fmtQty(r.quantity)}'
-                  '${r.unit.isEmpty ? '' : ' ${r.unit}'}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      '${formatMoneyWithConvert(
+                        r.price,
+                        r.currency,
+                        currency,
+                        exchangeRate: r.exchangeRate,
+                      )} / ${_fmtQty(r.quantity)}'
+                      '${r.unit.isEmpty ? '' : ' ${r.unit}'}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    MassJinNote(
+                      quantity: r.quantity,
+                      unit: r.unit,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(

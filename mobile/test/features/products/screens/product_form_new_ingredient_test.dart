@@ -25,6 +25,8 @@ class _FakeProductRepository extends ProductRepository {
     String? barcode,
     List<String> aliases = const [],
     List<String> tags = const [],
+    double? specAmount,
+    int? specUnitId,
   }) async {
     createCalls += 1;
     createdName = name;
@@ -169,9 +171,12 @@ void main() {
       'Milk powder',
     );
 
-    await tester.tap(find.byType(DropdownButtonFormField<int?>));
+    // 规格区新增了同为 DropdownButtonFormField<int?> 的规格单位下拉，按标签锁定分类下拉
+    await tester
+        .tap(find.widgetWithText(DropdownButtonFormField<int?>, 'Category'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Vegetables').last);
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
 
     // 第一个 AliasTagsField 是新建原料的别名（商品别名在其后）

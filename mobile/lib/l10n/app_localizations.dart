@@ -6965,6 +6965,234 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'规格组已更新'**
   String get productSpecGroupUpdated;
+
+  /// No description provided for @productSpecAdopt.
+  ///
+  /// In zh, this message translates to:
+  /// **'采用 {amount}{unit}'**
+  String productSpecAdopt(Object amount, Object unit);
+
+  /// No description provided for @productSpecAmount.
+  ///
+  /// In zh, this message translates to:
+  /// **'规格数量'**
+  String get productSpecAmount;
+
+  /// No description provided for @productSpecUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'规格单位'**
+  String get productSpecUnit;
+
+  /// No description provided for @productSpecUnitNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'无'**
+  String get productSpecUnitNone;
+
+  /// No description provided for @productSpecHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'包装单位（袋/包/盒…）手动选好，数量×标准单位如 1袋=1.2kg → 写入自定义单位并设为默认；散装三项留空即可'**
+  String get productSpecHint;
+
+  /// No description provided for @productSpecPairRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'规格数量与单位需同时填写'**
+  String get productSpecPairRequired;
+
+  /// No description provided for @priceJinAnnotation.
+  ///
+  /// In zh, this message translates to:
+  /// **'（= {value} 斤）'**
+  String priceJinAnnotation(Object value);
+
+  /// No description provided for @unitPrefMassJinAnnotation.
+  ///
+  /// In zh, this message translates to:
+  /// **'质量数量附注斤'**
+  String get unitPrefMassJinAnnotation;
+
+  /// No description provided for @unitPrefMassJinAnnotationHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'记录里的质量类数量在整半斤时附注换算，如「500g（= 1 斤）」；仅影响显示'**
+  String get unitPrefMassJinAnnotationHint;
+
+  /// No description provided for @productCreateVariants.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建同组变体'**
+  String get productCreateVariants;
+
+  /// No description provided for @productCreateVariantsHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'将为「{name}」创建同规格组的变体商品（一行一个档名）'**
+  String productCreateVariantsHint(Object name);
+
+  /// No description provided for @productVariantsInputLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'变体档名'**
+  String get productVariantsInputLabel;
+
+  /// No description provided for @productVariantsInputPlaceholder.
+  ///
+  /// In zh, this message translates to:
+  /// **'普通\n有机\n霜打菜'**
+  String get productVariantsInputPlaceholder;
+
+  /// No description provided for @productCreateVariantsNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称 = 基底名 + 档名 + 源规格；复制规格与分组，不复制条码与别名'**
+  String get productCreateVariantsNote;
+
+  /// No description provided for @productVariantsCreated.
+  ///
+  /// In zh, this message translates to:
+  /// **'已创建 {count} 个变体商品'**
+  String productVariantsCreated(Object count);
+
+  /// No description provided for @productCreateVariantsFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建变体失败，请重试'**
+  String get productCreateVariantsFailed;
+
+  /// No description provided for @productsAggregateByGroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'按规格组聚合'**
+  String get productsAggregateByGroup;
+
+  /// No description provided for @productsGroupVariantsCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个档位（本页）'**
+  String productsGroupVariantsCount(Object count);
+
+  /// No description provided for @productSpecPackageUnit.
+  ///
+  /// In zh, this message translates to:
+  /// **'包装单位'**
+  String get productSpecPackageUnit;
+
+  /// No description provided for @nutritionScanButton.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍照识别'**
+  String get nutritionScanButton;
+
+  /// No description provided for @nutritionScanTakePhoto.
+  ///
+  /// In zh, this message translates to:
+  /// **'拍照'**
+  String get nutritionScanTakePhoto;
+
+  /// No description provided for @nutritionScanPickImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择照片'**
+  String get nutritionScanPickImage;
+
+  /// No description provided for @nutritionScanCropTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'框选营养成分表'**
+  String get nutritionScanCropTitle;
+
+  /// No description provided for @nutritionScanRecognizing.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别中…'**
+  String get nutritionScanRecognizing;
+
+  /// No description provided for @nutritionScanRemaining.
+  ///
+  /// In zh, this message translates to:
+  /// **'今日剩余 {count} 次'**
+  String nutritionScanRemaining(int count);
+
+  /// No description provided for @nutritionScanLimitReached.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天的 AI 使用次数已用完'**
+  String get nutritionScanLimitReached;
+
+  /// No description provided for @nutritionScanApplied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已识别 {count} 项营养成分，请核对后保存'**
+  String nutritionScanApplied(int count);
+
+  /// No description provided for @nutritionScanProductNameApplied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已按包装填入名称「{name}」，可修改'**
+  String nutritionScanProductNameApplied(Object name);
+
+  /// No description provided for @nutritionScanPickFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'读取图片失败，请换一张试试'**
+  String get nutritionScanPickFailed;
+
+  /// No description provided for @nutritionScanFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'识别失败，请稍后重试'**
+  String get nutritionScanFailed;
+
+  /// No description provided for @nutritionScanUnitMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'未标注'**
+  String get nutritionScanUnitMissing;
+
+  /// No description provided for @nutritionScanPrivacy.
+  ///
+  /// In zh, this message translates to:
+  /// **'照片会发送给 AI 服务，只用于本次识别'**
+  String get nutritionScanPrivacy;
+
+  /// No description provided for @nutritionScanWarnValueUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」的数值无法辨认，未录入'**
+  String nutritionScanWarnValueUnreadable(Object name);
+
+  /// No description provided for @nutritionScanWarnUnitUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」的单位无法辨认（{unit}），未录入'**
+  String nutritionScanWarnUnitUnknown(Object name, Object unit);
+
+  /// No description provided for @nutritionScanWarnDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」重复出现，只保留了第一处'**
+  String nutritionScanWarnDuplicate(Object name);
+
+  /// No description provided for @nutritionScanWarnBound.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」标注的是「{bound}」，已按 {value} 录入，请核对'**
+  String nutritionScanWarnBound(Object name, Object bound, Object value);
+
+  /// No description provided for @nutritionScanWarnUnreadable.
+  ///
+  /// In zh, this message translates to:
+  /// **'「{name}」没有识别出来，请手动补充'**
+  String nutritionScanWarnUnreadable(Object name);
+
+  /// No description provided for @nutritionScanWarnBasisFallback.
+  ///
+  /// In zh, this message translates to:
+  /// **'营养基准无法辨认，已按「每 100 g」填写，请核对'**
+  String get nutritionScanWarnBasisFallback;
 }
 
 class _AppLocalizationsDelegate

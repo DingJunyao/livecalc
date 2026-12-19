@@ -18,6 +18,8 @@ class _FakeProductRepository extends ProductRepository {
     String? barcode,
     List<String> aliases = const [],
     List<String> tags = const [],
+    double? specAmount,
+    int? specUnitId,
   }) async =>
       Product(id: 1, name: name);
 }

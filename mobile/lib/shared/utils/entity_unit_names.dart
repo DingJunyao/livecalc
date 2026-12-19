@@ -2,6 +2,7 @@ import 'dart:developer';
 
 import '../../core/api/api_client.dart';
 import 'nutrition_basis.dart';
+import 'price_prefill.dart';
 
 /// 实体自定义单位 / 全局单位的可注入请求缝（测试用）。
 ///
@@ -169,6 +170,78 @@ Future<List<String>> loadGlobalUnitNames({
     if (name.isNotEmpty && !names.contains(name)) names.add(name);
   }
   return names;
+}
+
+/// 商品规格（spec_amount + spec_unit_name）：记价表单「默认数量」的第一优先级。
+/// 无规格 / 拉不到时返回 null（调用方退化为按记价偏好单位折算）。
+Future<(double amount, String unitName)?> loadProductSpec({
+  required int productId,
+  ApiClient? client,
+  EntityUnitsRequest? request,
+}) async {
+  final fetch = request ?? _apiGet(client);
+  final path = '/products/entity/$productId';
+  final Object? data;
+  try {
+    data = await fetch(path);
+  } catch (error, stackTrace) {
+    log(
+      'loadProductSpec: GET $path 失败',
+      name: 'entity_unit_names',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return null;
+  }
+  if (data is! Map) return null;
+  final amount = switch (data['spec_amount']) {
+    num v => v.toDouble(),
+    String v => double.tryParse(v.trim()),
+    _ => null,
+  };
+  if (amount == null || amount <= 0) return null;
+  final unitName = data['spec_unit_name']?.toString().trim() ?? '';
+  return (amount, unitName);
+}
+
+/// name 与 abbreviation 双键的单位索引（si_factor 口径：质量→kg、体积→L）。
+/// 记价默认数量折算的数据源；拉不到 /units/ 时返回空索引（调用方退化为同名才折算）。
+/// 不做模块级缓存：调用方（记价表单）每次选商品现取，避免测试间状态泄漏。
+Future<UnitInfoIndex> loadUnitInfoIndex({
+  ApiClient? client,
+  EntityUnitsRequest? request,
+}) async {
+  final fetch = request ?? _apiGet(client);
+  const path = '/units/?limit=500';
+  final Object? data;
+  try {
+    data = await fetch(path);
+  } catch (error, stackTrace) {
+    log(
+      'loadUnitInfoIndex: GET $path 失败',
+      name: 'entity_unit_names',
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return {};
+  }
+  final index = <String, UnitTypeInfo>{};
+  for (final row in _rowsOf(data)) {
+    if (row is! Map || _isInactive(row)) continue;
+    final info = UnitTypeInfo(
+      unitType: row['unit_type']?.toString(),
+      siFactor: switch (row['si_factor']) {
+        num v => v.toDouble(),
+        String v => double.tryParse(v.trim()),
+        _ => null,
+      },
+    );
+    for (final key in ['name', 'abbreviation']) {
+      final name = row[key]?.toString().trim() ?? '';
+      if (name.isNotEmpty && !index.containsKey(name)) index[name] = info;
+    }
+  }
+  return index;
 }
 
 EntityUnitsRequest _apiGet(ApiClient? client) {

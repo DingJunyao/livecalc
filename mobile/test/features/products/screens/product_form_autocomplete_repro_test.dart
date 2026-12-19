@@ -22,6 +22,8 @@ class _RecordingProductRepository extends ProductRepository {
     String? barcode,
     List<String> aliases = const [],
     List<String> tags = const [],
+    double? specAmount,
+    int? specUnitId,
   }) async {
     createdIngredientId = ingredientId;
     return Product(id: 1, name: name);

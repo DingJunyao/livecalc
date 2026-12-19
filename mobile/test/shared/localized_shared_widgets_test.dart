@@ -26,6 +26,7 @@ import 'package:com_a4ding_livecalc/shared/widgets/merchant_price_list.dart';
 import 'package:com_a4ding_livecalc/shared/widgets/nutrition_card.dart';
 import 'package:com_a4ding_livecalc/shared/widgets/pending_change_banner.dart';
 import 'package:com_a4ding_livecalc/shared/widgets/region_select_field.dart';
+import '../helpers/fake_nutrition_label_scan_repository.dart';
 
 class _MockMerchantRepository extends Mock implements MerchantRepository {}
 
@@ -570,7 +571,7 @@ void main() {
     await pumpLocalized(
       tester,
       const Locale('en', 'US'),
-      NutritionEditScreen(
+      NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         initialNutrients: const [],
         onSave: (_, __) async => null,
       ),
@@ -583,7 +584,7 @@ void main() {
     await pumpLocalized(
       tester,
       const Locale('ar'),
-      NutritionEditScreen(
+      NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         initialNutrients: const [],
         onSave: (_, __) async => null,
       ),
@@ -656,7 +657,7 @@ void main() {
     await pumpLocalized(
       tester,
       const Locale('zh', 'CN'),
-      NutritionEditScreen(
+      NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         initialNutrients: const [],
         onSave: (_, __) async => null,
       ),

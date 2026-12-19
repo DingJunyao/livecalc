@@ -3720,4 +3720,151 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get productSpecGroupUpdated => 'تم تحديث مجموعة الأحجام';
+
+  @override
+  String productSpecAdopt(Object amount, Object unit) {
+    return 'استخدام $amount $unit';
+  }
+
+  @override
+  String get productSpecAmount => 'كمية المواصفة';
+
+  @override
+  String get productSpecUnit => 'وحدة المواصفة';
+
+  @override
+  String get productSpecUnitNone => 'بدون';
+
+  @override
+  String get productSpecHint =>
+      'اختر وحدة العبوة (كيس/علبة/زجاجة…) يدويًا؛ الكمية × وحدة المواصفة (مثل 1 كيس = 1.2 كجم) → تُحفظ كوحدة مخصصة افتراضية؛ اتركها فارغة للسائب';
+
+  @override
+  String get productSpecPairRequired => 'يجب إدخال كمية المواصفة ووحدتها معاً';
+
+  @override
+  String priceJinAnnotation(Object value) {
+    return ' (= $value جان)';
+  }
+
+  @override
+  String get unitPrefMassJinAnnotation => 'إظهار الجين للكميات الكتلية';
+
+  @override
+  String get unitPrefMassJinAnnotationHint =>
+      'تظهر الكميات الكتلية في السجلات بتحويل الجين عند نصف الجين بالضبط، مثل \"500 غ (= 1 جان)\". للعرض فقط.';
+
+  @override
+  String get productCreateVariants => 'إنشاء متغيرات المجموعة';
+
+  @override
+  String productCreateVariantsHint(Object name) {
+    return 'سينشئ منتجات متغيرة في نفس مجموعة المواصفات لـ\"$name\" (فئة واحدة لكل سطر)';
+  }
+
+  @override
+  String get productVariantsInputLabel => 'فئات المتغيرات';
+
+  @override
+  String get productVariantsInputPlaceholder => 'عادي\nعضوي\nمستوي بالصقيع';
+
+  @override
+  String get productCreateVariantsNote =>
+      'الاسم = الأساس + الفئة + مواصفة الأصل؛ ينسخ المواصفة والمجموعة ويستثني الباركودات والأسماء البديلة';
+
+  @override
+  String productVariantsCreated(Object count) {
+    return 'تم إنشاء $count منتج متغير';
+  }
+
+  @override
+  String get productCreateVariantsFailed =>
+      'فشل إنشاء المتغيرات، يُرجى إعادة المحاولة';
+
+  @override
+  String get productsAggregateByGroup => 'التجميع حسب مجموعة المواصفات';
+
+  @override
+  String productsGroupVariantsCount(Object count) {
+    return '$count فئة في هذه الصفحة';
+  }
+
+  @override
+  String get productSpecPackageUnit => 'وحدة العبوة';
+
+  @override
+  String get nutritionScanButton => 'التعرّف بالكاميرا';
+
+  @override
+  String get nutritionScanTakePhoto => 'التقاط صورة';
+
+  @override
+  String get nutritionScanPickImage => 'اختيار صورة';
+
+  @override
+  String get nutritionScanCropTitle => 'تحديد ملصق التغذية';
+
+  @override
+  String get nutritionScanRecognizing => 'جارٍ التعرّف…';
+
+  @override
+  String nutritionScanRemaining(int count) {
+    return 'المتبقي اليوم: $count';
+  }
+
+  @override
+  String get nutritionScanLimitReached =>
+      'استُنفدت محاولات الذكاء الاصطناعي اليوم';
+
+  @override
+  String nutritionScanApplied(int count) {
+    return 'تم التعرّف على $count عنصرًا غذائيًا، يرجى التحقق منها قبل الحفظ';
+  }
+
+  @override
+  String nutritionScanProductNameApplied(Object name) {
+    return 'تمت تعبئة الاسم من العبوة «$name»، يمكنك تعديله';
+  }
+
+  @override
+  String get nutritionScanPickFailed => 'تعذّرت قراءة الصورة، جرّب صورة أخرى';
+
+  @override
+  String get nutritionScanFailed => 'فشل التعرّف، يرجى المحاولة لاحقًا';
+
+  @override
+  String get nutritionScanUnitMissing => 'غير مذكور';
+
+  @override
+  String get nutritionScanPrivacy =>
+      'تُرسل الصورة إلى خدمة الذكاء الاصطناعي لهذا التعرّف فقط';
+
+  @override
+  String nutritionScanWarnValueUnreadable(Object name) {
+    return 'تعذّرت قراءة قيمة «$name» ولم تُسجّل';
+  }
+
+  @override
+  String nutritionScanWarnUnitUnknown(Object name, Object unit) {
+    return 'تعذّرت قراءة وحدة «$name» ($unit) ولم تُسجّل';
+  }
+
+  @override
+  String nutritionScanWarnDuplicate(Object name) {
+    return '«$name» مذكور أكثر من مرة، تم الاحتفاظ بالأول فقط';
+  }
+
+  @override
+  String nutritionScanWarnBound(Object name, Object bound, Object value) {
+    return '«$name» مذكور بحد «$bound»، سُجّل بقيمة $value، يرجى التحقق';
+  }
+
+  @override
+  String nutritionScanWarnUnreadable(Object name) {
+    return 'لم يتم التعرف على «$name»، يرجى إضافته يدويًا';
+  }
+
+  @override
+  String get nutritionScanWarnBasisFallback =>
+      'تعذّرت قراءة أساس التغذية، تمت تعبئته «لكل 100 غ»، يرجى التحقق';
 }

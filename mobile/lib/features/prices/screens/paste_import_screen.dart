@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/layout/shell_app_bar.dart';
+import '../../auth/repositories/auth_repository.dart';
 import '../repositories/price_repository.dart';
 import '../utils/paste_price_parser.dart';
 import '../../products/repositories/product_repository.dart';
@@ -72,12 +73,16 @@ class PasteImportScreen extends StatefulWidget {
   final PriceRepository? priceRepository;
   final ProductRepository? productRepository;
 
+  /// 测试注入：记价默认单位加载器（缺省读用户「记价偏好单位」，失败回退「斤」）。
+  final Future<String?> Function()? defaultUnitLoader;
+
   const PasteImportScreen({
     super.key,
     required this.merchantId,
     this.historyProductNames = const <String>[],
     this.priceRepository,
     this.productRepository,
+    this.defaultUnitLoader,
   });
 
   @override
@@ -98,6 +103,9 @@ class _PasteImportScreenState extends State<PasteImportScreen> {
   int _progressTotal = 0;
   _ImportResult? _result;
 
+  /// 解析默认单位：用户「记价偏好单位」（读不到保持「斤」）。
+  String _defaultUnit = '斤';
+
   /// 自动匹配 + 导入的并发上限（对齐网页端 MATCH_CONCURRENCY / CONCURRENCY = 5）。
   static const _concurrency = 5;
 
@@ -106,6 +114,26 @@ class _PasteImportScreenState extends State<PasteImportScreen> {
     super.initState();
     _priceRepo = widget.priceRepository ?? PriceRepository();
     _productRepo = widget.productRepository ?? ProductRepository();
+    Future.microtask(_loadDefaultUnit);
+  }
+
+  Future<void> _loadDefaultUnit() async {
+    try {
+      String? unit;
+      if (widget.defaultUnitLoader != null) {
+        unit = await widget.defaultUnitLoader!();
+      } else {
+        final user = await AuthRepository().getCurrentUser();
+        unit = user.unitPreferences?.priceUnit?.abbreviation;
+      }
+      if (!mounted) return;
+      final resolved = unit;
+      if (resolved != null && resolved.isNotEmpty) {
+        setState(() => _defaultUnit = resolved);
+      }
+    } catch (_) {
+      // 读不到偏好保持「斤」，不打扰导入主流程
+    }
   }
 
   @override
@@ -177,7 +205,7 @@ class _PasteImportScreenState extends State<PasteImportScreen> {
       _result = null;
     });
     try {
-      final parsed = parsePasteText(_rawTextController.text, defaultUnit: '斤');
+      final parsed = parsePasteText(_rawTextController.text, defaultUnit: _defaultUnit);
       _rows = parsed
           .map((p) => _ImportRow(
                 parsed: p,

@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/i18n/app_formatters.dart';
 import '../../core/layout/shell_app_bar.dart';
+import '../../features/nutrition/models/nutrition_label_scan.dart';
 import '../../features/nutrition/models/usda_models.dart';
+import '../../features/nutrition/repositories/nutrition_label_scan_repository.dart';
 import '../../features/nutrition/repositories/usda_repository.dart';
+import '../../features/nutrition/widgets/nutrition_label_scan_button.dart';
 import '../../l10n/app_localizations.dart';
 import '../models/nutrition.dart';
 import '../utils/entity_unit_names.dart';
 import '../utils/nutrition_basis.dart';
+import '../utils/nutrition_label_scan.dart';
 import '../widgets/directional_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/save_action_button.dart';
@@ -67,6 +71,13 @@ class NutritionEditScreen extends ConsumerStatefulWidget {
   /// 基准单位的可注入取数缝（测试用）：缺省走 /units/ + 本实体自定义单位。
   final Future<List<String>> Function()? basisUnitsLoader;
 
+  /// 拍照读营养成分表（测试注入缝）：缺省使用真实仓库与系统取图。
+  final NutritionLabelScanRepository? scanRepository;
+  final ScanImageLoader? scanImageLoader;
+
+  /// 识别完成回调：草稿态表单可据此用包装名称预填实体名。
+  final ValueChanged<NutritionLabelScanResult>? onScanned;
+
   const NutritionEditScreen({
     super.key,
     this.entityType = 'ingredient',
@@ -81,6 +92,9 @@ class NutritionEditScreen extends ConsumerStatefulWidget {
     this.onClear,
     this.usdaRepository,
     this.basisUnitsLoader,
+    this.scanRepository,
+    this.scanImageLoader,
+    this.onScanned,
   });
 
   @override
@@ -312,6 +326,44 @@ class _NutritionEditScreenState extends ConsumerState<NutritionEditScreen> {
     await _runMutation(() async => await widget.onSave?.call(entries, basis));
   }
 
+  /// 拍照识别结果替换当前行与基准（只改表单，保存仍走 _saveManual）。
+  void _applyScan(NutritionLabelScanResult result) {
+    if (result.nutrients.isEmpty) return;
+    setState(() {
+      for (final row in _rows) {
+        row.controller.dispose();
+      }
+      _rows.clear();
+      for (final item in result.nutrients) {
+        final label = item.name;
+        final unit = normalizeScanUnit(item.unit);
+        final allowed = _unitsFor(label, unit);
+        final fitted = coerceScannedUnit(item.value, unit, allowed);
+        // 折不到候选单位（如 IU）：把标签上的单位补进候选，原样录入
+        final units = fitted.allowed
+            ? allowed.toSet().toList()
+            : <String>[
+                fitted.unit,
+                ...allowed.where((candidate) => candidate != fitted.unit),
+              ];
+        final row = _NutritionEditRow(
+          label: label,
+          unit: fitted.unit,
+          units: units,
+        );
+        row.controller.text = _formatAmount(fitted.value);
+        _rows.add(row);
+      }
+      _basis = NutritionBasis(
+        amount: normalizeBasisAmount(result.basis.amount),
+        unit: normalizeBasisUnit(result.basis.unit),
+      );
+      _basisAmountController.text = formatBasisAmount(_basis.amount);
+      _basisUnits = withCurrentBasisUnit(_basisUnits, _basis.unit);
+    });
+    widget.onScanned?.call(result);
+  }
+
   Future<void> _clearCustom() async {
     await _runMutation(
       () async => await widget.onClear?.call(),
@@ -490,6 +542,12 @@ class _NutritionEditScreenState extends ConsumerState<NutritionEditScreen> {
               ?.copyWith(color: Theme.of(context).colorScheme.outline),
         ),
         const SizedBox(height: 12),
+        NutritionLabelScanButton(
+          repository: widget.scanRepository,
+          imageLoader: widget.scanImageLoader,
+          onScanned: _applyScan,
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
             Expanded(child: Text(l10n.nutritionNutrient)),
@@ -503,6 +561,9 @@ class _NutritionEditScreenState extends ConsumerState<NutritionEditScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: _NutritionEditorRow(
+              // 按行对象建 key：拍照识别整批替换行 / 删除中间行后，行内下拉
+              // （initialValue）必须随新行重建，否则仍显示旧标签与旧单位
+              key: ObjectKey(_rows[i]),
               row: _rows[i],
               energyUnit: _energyUnit,
               onDelete:
@@ -756,6 +817,7 @@ class _NutritionEditorRow extends StatefulWidget {
   final VoidCallback? onDelete;
 
   const _NutritionEditorRow({
+    super.key,
     required this.row,
     this.energyUnit,
     this.onDelete,

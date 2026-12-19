@@ -33,6 +33,11 @@ class Product {
   final int? specGroupId;
   final String? specGroupName;
   final List<ProductSpecGroupMember> specGroupMembers;
+
+  /// 规格（净含量/包装量）：如 300g、500mL、3袋；记价表单默认数量优先取它。
+  final double? specAmount;
+  final int? specUnitId;
+  final String? specUnitName;
   final String? brand;
   final List<String> aliases;
   final List<String> tags;
@@ -52,6 +57,9 @@ class Product {
     this.specGroupId,
     this.specGroupName,
     this.specGroupMembers = const [],
+    this.specAmount,
+    this.specUnitId,
+    this.specUnitName,
     this.brand,
     this.aliases = const [],
     this.tags = const [],
@@ -78,6 +86,9 @@ class Product {
                   Map<String, dynamic>.from(e as Map)))
               .toList() ??
           const [],
+      specAmount: (json['spec_amount'] as num?)?.toDouble(),
+      specUnitId: json['spec_unit_id'] as int?,
+      specUnitName: json['spec_unit_name'] as String?,
       brand: json['brand'] as String?,
       aliases: (json['aliases'] as List?)?.map((e) => e.toString()).toList() ??
           const [],
@@ -117,6 +128,9 @@ class Product {
           : specGroupId,
       specGroupName: specGroupName,
       specGroupMembers: specGroupMembers,
+      specAmount: specAmount,
+      specUnitId: specUnitId,
+      specUnitName: specUnitName,
       brand: data.containsKey('brand') ? data['brand']?.toString() : brand,
       aliases: data['aliases'] is List
           ? (data['aliases'] as List).map((e) => e.toString()).toList()
