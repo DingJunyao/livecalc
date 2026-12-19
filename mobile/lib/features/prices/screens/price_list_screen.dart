@@ -4,6 +4,7 @@ import '../../../core/layout/shell_app_bar.dart';
 import '../../../core/layout/shell_chrome.dart';
 import '../../../shared/providers/calc_context_provider.dart';
 import '../../../shared/widgets/app_bottom_sheet.dart' show showAppBottomSheet;
+import '../../../shared/widgets/mass_jin_note.dart';
 import '../../../shared/widgets/calc_context_menu_button.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -468,14 +469,27 @@ class _PriceListScreenState extends ConsumerState<PriceListScreen> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '${formatMoney(r.price, r.currency)}'
-                      ' / ${_fmtQty(r.quantity)}'
-                      '${r.unit.isEmpty ? '' : ' ${r.unit}'}',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          '${formatMoney(r.price, r.currency)}'
+                          ' / ${_fmtQty(r.quantity)}'
+                          '${r.unit.isEmpty ? '' : ' ${r.unit}'}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        MassJinNote(
+                          quantity: r.quantity,
+                          unit: r.unit,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                     if (r.exchangeRate != null && r.currency != userCurrency)
                       Text(

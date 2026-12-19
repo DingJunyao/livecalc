@@ -60,6 +60,8 @@ class _FakeProductRepository extends ProductRepository {
     String? barcode,
     List<String> aliases = const [],
     List<String> tags = const [],
+    double? specAmount,
+    int? specUnitId,
   }) async {
     lastCreatedName = name;
     lastCreatedIngredientId = ingredientId;
@@ -77,6 +79,9 @@ class _FakeProductRepository extends ProductRepository {
     String? barcode,
     List<String>? aliases,
     List<String>? tags,
+    double? specAmount,
+    int? specUnitId,
+    bool includeSpec = false,
   }) async {
     lastName = name;
     lastAliases = aliases;
@@ -948,6 +953,8 @@ class _FailingProductRepository extends ProductRepository {
     String? barcode,
     List<String> aliases = const [],
     List<String> tags = const [],
+    double? specAmount,
+    int? specUnitId,
   }) async {
     throw error;
   }

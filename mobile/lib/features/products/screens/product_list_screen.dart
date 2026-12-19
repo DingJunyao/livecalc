@@ -42,6 +42,9 @@ class ProductListScreen extends ConsumerStatefulWidget {
 class _ProductListScreenState extends ConsumerState<ProductListScreen> {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
+  // 按规格组聚合（默认平铺）：仅对当前页数据分组，组行展开显示本页命中的档位
+  bool _aggregateByGroup = false;
+  final Set<int> _expandedGroups = {};
   List<String> _brandOptions = const [];
 
   @override
@@ -244,6 +247,26 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
           const SizedBox(width: 8),
           SizedBox(
             height: 48,
+            child: IconButton.filledTonal(
+              icon: Icon(_aggregateByGroup
+                  ? Icons.account_tree
+                  : Icons.account_tree_outlined),
+              tooltip: l10n.productsAggregateByGroup,
+              onPressed: () => setState(() {
+                _aggregateByGroup = !_aggregateByGroup;
+                _expandedGroups.clear();
+              }),
+              style: _aggregateByGroup
+                  ? IconButton.styleFrom(
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
+                    )
+                  : null,
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            height: 48,
             child: Badge(
               isLabelVisible: notifier.activeFilterCount > 0,
               label: Text(formatNumber(notifier.activeFilterCount)),
@@ -291,6 +314,9 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
             ? 3
             : (constraints.maxWidth >= 620 ? 2 : 1);
         final items = state.items;
+        if (_aggregateByGroup) {
+          return _buildAggregateList(items, state);
+        }
         if (columns <= 1) {
           return ListView.builder(
             controller: _scrollController,
@@ -324,6 +350,69 @@ class _ProductListScreenState extends ConsumerState<ProductListScreen> {
           },
         );
       }),
+    );
+  }
+
+  /// 聚合视图：当前页数据按规格组分组（组可能跨页，组行显示本页命中的档位）。
+  /// 成员行复用 [_buildItem]（保留记价/收藏与原索引语义），末尾保留加载更多行；
+  /// 继续沿用 [_scrollController]，滚动到底触发的加载更多不受影响。
+  Widget _buildAggregateList(List<Product> items, ProductListState state) {
+    final l10n = AppLocalizations.of(context);
+    final display = <_AggregateRow>[];
+    final seen = <int, _AggregateRow>{};
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      final gid = item.specGroupId;
+      final gname = item.specGroupName;
+      if (gid != null && (gname?.isNotEmpty ?? false)) {
+        final row = seen.putIfAbsent(gid, () {
+          final r = _AggregateRow.group(gid, gname!);
+          display.add(r);
+          return r;
+        });
+        row.indexes.add(i);
+      } else {
+        display.add(_AggregateRow.single(i));
+      }
+    }
+    final children = <Widget>[];
+    for (final row in display) {
+      if (!row.isGroup) {
+        children.add(_buildItem(context, row.index, items, state));
+        continue;
+      }
+      final expanded = _expandedGroups.contains(row.groupId);
+      children.add(ListTile(
+        leading: CircleAvatar(
+          backgroundColor: Theme.of(context).colorScheme.tertiaryContainer,
+          foregroundColor: Theme.of(context).colorScheme.onTertiaryContainer,
+          child: const Icon(Icons.account_tree_outlined, size: 20),
+        ),
+        title: Text(row.groupName),
+        subtitle:
+            Text(l10n.productsGroupVariantsCount(row.indexes.length)),
+        trailing: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+        onTap: () => setState(() {
+          final gid = row.groupId;
+          if (gid == null) return;
+          if (!_expandedGroups.remove(gid)) {
+            _expandedGroups.add(gid);
+          }
+        }),
+      ));
+      if (expanded) {
+        for (final i in row.indexes) {
+          children.add(_buildItem(context, i, items, state));
+        }
+      }
+    }
+    if (state.hasMore) {
+      children.add(_buildItem(context, items.length, items, state));
+    }
+    return ListView(
+      controller: _scrollController,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      children: children,
     );
   }
 
@@ -748,4 +837,28 @@ class _ProductFilterSheetState extends ConsumerState<_ProductFilterSheet> {
         'single_merchant' => l10n.ingredientConditionSingleMerchant,
         _ => value,
       };
+}
+
+/// 聚合视图的一行：要么是一个规格组（indexes 为组内成员在 items 里的原索引），
+/// 要么是散件（index 为原索引）。
+class _AggregateRow {
+  final bool isGroup;
+  final int? groupId;
+  final String groupName;
+  final int index;
+  final List<int> indexes;
+
+  _AggregateRow._({
+    required this.isGroup,
+    this.groupId,
+    this.groupName = '',
+    this.index = -1,
+    List<int>? indexes,
+  })  : indexes = indexes ?? const [];
+
+  factory _AggregateRow.group(int groupId, String groupName) =>
+      _AggregateRow._(isGroup: true, groupId: groupId, groupName: groupName, indexes: []);
+
+  factory _AggregateRow.single(int index) =>
+      _AggregateRow._(isGroup: false, index: index);
 }

@@ -14,6 +14,8 @@ import '../../../shared/screens/entity_units_draft_screen.dart';
 import '../../../shared/screens/nutrition_edit_screen.dart';
 import '../../../shared/services/entity_draft_persist.dart';
 import '../../../shared/utils/draft_units.dart';
+import '../../../shared/utils/spec_parser.dart';
+import '../../../shared/utils/pack_unit_order.dart';
 import '../../../shared/widgets/alias_tags_field.dart';
 import '../../entities/repositories/entity_repository.dart';
 import '../../ingredients/models/ingredient.dart';
@@ -97,6 +99,15 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   List<Map<String, dynamic>> _specGroups = [];
   int? _specGroupId;
   String _newSpecGroupName = '';
+  // 规格（净含量/包装量）：记价默认数量优先按它预填；单位下拉 mass/volume。
+  // 包装单位（袋/包/盒…）不是商品表字段——三元组齐时作为一行自定义单位草稿
+  // （is_default）随保存落库，记价默认单位联动（自动切「袋」）与换算链随之生效；
+  // 散装商品三项留空即可保存。
+  late final TextEditingController _specAmountController;
+  int? _specUnitId;
+  int? _specPackageUnitId;
+  List<GlobalUnitOption> _specUnits = const [];
+  List<GlobalUnitOption> _packUnits = const [];
   List<Map<String, dynamic>> _similarProducts = [];
   Timer? _similarDebounce;
   late final TextEditingController _newSpecGroupNameController;
@@ -166,6 +177,151 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
   bool get _isEdit => widget.product != null;
 
+  /// 规格数量显示文本：整数不带小数点（300 而不是 300.0）。
+  static String _specAmountText(double? amount) {
+    if (amount == null) return '';
+    return amount == amount.roundToDouble()
+        ? amount.round().toString()
+        : amount.toString();
+  }
+
+  /// 名称里检测到的规格建议（尚未填规格时展示；主规格在尾部，倒序排前，最多 3 个）。
+  List<ParsedSpec> get _specSuggestions {
+    final amount = double.tryParse(_specAmountController.text.trim());
+    if (amount != null && amount > 0) return const [];
+    return parseSpecs(_nameController.text).reversed.take(3).toList();
+  }
+
+  /// 一键采用名称里解析出的规格：只填「数量+标准单位」（包装单位由人在下拉里选，
+  /// 名称里一般不会写「一袋」）。单位匹配对 name 或 abbreviation 都要命中
+  /// （units 表 name 是「千克/克/升/毫升」，abbreviation 才是 kg/g/L/mL）。
+  void _adoptSpec(ParsedSpec s) {
+    setState(() {
+      _specAmountController.text = _specAmountText(s.amount);
+      for (final u in _specUnits) {
+        if (u.name == s.unit || u.abbreviation == s.unit) {
+          _specUnitId = u.id;
+          break;
+        }
+      }
+    });
+  }
+
+  /// 规格单位候选：全局 mass/volume；包装单位候选：count。
+  /// 失败保持空，不阻塞表单（保存规格数量时单位缺失静默不落 spec）。
+  Future<void> _loadSpecUnits() async {
+    try {
+      final rows = await _entityRepository.listGlobalUnits();
+      final units = [
+        for (final row in rows) GlobalUnitOption.fromJson(row),
+      ];
+      if (mounted) {
+        setState(() {
+          _specUnits = units
+              .where((u) => u.unitType == 'mass' || u.unitType == 'volume')
+              .toList();
+          _packUnits = sortPackUnitOptions(
+              units.where((u) => u.unitType == 'count').toList(),
+              (u) => u.name);
+        });
+      }
+    } catch (_) {
+      // 拉不到就只有「无」一项；散装/半填时静默不落规格
+    }
+  }
+
+  /// 新建态：规格三元组（包装单位 = 数量 × 标准单位）→ 单位草稿一行（同名覆盖，
+  /// is_default）。三元组不全则不动（散装/半填静默）。
+  void _upsertSpecDraftFromForm() {
+    final pkg = _packUnits.where((u) => u.id == _specPackageUnitId).toList();
+    final std = _specUnits.where((u) => u.id == _specUnitId).toList();
+    final amount = double.tryParse(_specAmountController.text.trim());
+    if (pkg.isEmpty || std.isEmpty || amount == null || amount <= 0) return;
+    _draftUnits.removeWhere((u) => u.unitName == pkg.first.name);
+    _draftUnits.add(EntityUnit(
+      id: nextDraftUnitId(_draftUnits),
+      unitName: pkg.first.name,
+      weightPerUnit: amount,
+      isDefault: true,
+      weightUnitId: std.first.id,
+    ));
+  }
+
+  /// 编辑态：把规格三元组同步为商品自定义默认单位（同名行更新，否则创建）。
+  /// 失败只留痕，不阻塞商品保存（普通用户的修改走待审）。
+  Future<void> _syncSpecPackageUnit(int productId) async {
+    final pkg = _packUnits.where((u) => u.id == _specPackageUnitId).toList();
+    final std = _specUnits.where((u) => u.id == _specUnitId).toList();
+    final amount = double.tryParse(_specAmountController.text.trim());
+    if (pkg.isEmpty || std.isEmpty || amount == null || amount <= 0) return;
+    try {
+      final units = await _entityRepository.listUnits('product', productId);
+      final existing =
+          units.where((u) => u.unitName == pkg.first.name).toList();
+      if (existing.isNotEmpty) {
+        await _entityRepository.updateUnit(
+          'product',
+          productId,
+          existing.first.id,
+          weightPerUnit: amount,
+          weightUnitId: std.first.id,
+          weightUnitOverrideId: null,
+          isDefault: true,
+          isAdmin: widget.isAdmin,
+        );
+      } else {
+        await _entityRepository.createUnit(
+          'product',
+          productId,
+          unitName: pkg.first.name,
+          weightPerUnit: amount,
+          weightUnitId: std.first.id,
+          isDefault: true,
+          isAdmin: widget.isAdmin,
+        );
+      }
+    } catch (error, stackTrace) {
+      log('ProductFormScreen: 包装单位换算同步失败',
+          name: 'product_form', error: error, stackTrace: stackTrace);
+    }
+  }
+
+  /// 编辑态初值：商品「默认单位」自定义行（如 1袋=1.2kg）反推包装单位/数量/标准单位
+  /// （仅填充空位，不覆盖用户已填内容）。失败静默。
+  Future<void> _loadSpecTripleFromUnits(int productId) async {
+    try {
+      final units = await _entityRepository.listUnits('product', productId);
+      final defaults = units
+          .where((u) =>
+              u.isDefault &&
+              u.weightPerUnit != null &&
+              u.weightUnitId != null)
+          .toList();
+      if (defaults.isEmpty) return;
+      final unit = defaults.first;
+      final rows = await _entityRepository.listGlobalUnits();
+      final globals = [for (final row in rows) GlobalUnitOption.fromJson(row)];
+      final std = globals
+          .where((g) =>
+              g.id == unit.weightUnitId &&
+              (g.unitType == 'mass' || g.unitType == 'volume'))
+          .toList();
+      final pack = globals
+          .where((g) => g.unitType == 'count' && g.name == unit.unitName)
+          .toList();
+      if (!mounted) return;
+      setState(() {
+        if (_specAmountController.text.trim().isEmpty) {
+          _specAmountController.text = _specAmountText(unit.weightPerUnit);
+        }
+        if (std.isNotEmpty) _specUnitId ??= std.first.id;
+        if (pack.isNotEmpty) _specPackageUnitId ??= pack.first.id;
+      });
+    } catch (_) {
+      // 拉不到就留空
+    }
+  }
+
   /// 新增态字段快照：prefill（扫码带入）算作初始值，不算「写过信息」。
   late final String _initialNameText;
   late String _initialBarcodesText;
@@ -180,6 +336,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           _newIngredientNameController.text.trim().isNotEmpty ||
           _newIngredientAliases.isNotEmpty ||
           _selectedIngredient?.id != widget.fixedIngredient?.id ||
+          _specAmountController.text.trim().isNotEmpty ||
+          _specPackageUnitId != null ||
           _draftUnits.isNotEmpty ||
           _draftNutrients.isNotEmpty);
 
@@ -213,6 +371,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _ingredientSearchController = TextEditingController();
     _newIngredientNameController = TextEditingController();
     _newSpecGroupNameController = TextEditingController();
+    _specAmountController = TextEditingController(
+      text: _specAmountText(initialProduct?.specAmount),
+    );
+    _specUnitId = initialProduct?.specUnitId;
+    unawaited(_loadSpecUnits());
     _selectedIngredient = widget.fixedIngredient;
     if (widget.fixedIngredient != null) {
       unawaited(_loadSpecGroups());
@@ -240,6 +403,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _ingredientSearchController.dispose();
     _newIngredientNameController.dispose();
     _newSpecGroupNameController.dispose();
+    _specAmountController.dispose();
     _ingredientFocusNode.dispose();
     _similarDebounce?.cancel();
     super.dispose();
@@ -265,6 +429,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
         _barcodeController.clear();
         _initialBarcodesText = _barcodes.join(',');
         _specGroupId = product.specGroupId;
+        _specAmountController.text = _specAmountText(product.specAmount);
+        _specUnitId = product.specUnitId;
+        unawaited(_loadSpecTripleFromUnits(product.id));
         _aliases = List.of(product.aliases);
         _tags = List.of(product.tags);
         _selectedIngredient = product.ingredientId == null
@@ -768,6 +935,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       _showError(l10n.productNameRequired);
       return;
     }
+    // 规格：数量+标准单位成对才落 spec_*；半对静默不落（散装商品三项留空即可
+    // 保存，不再阻断）。包装单位换算（袋=1.2kg）在商品落库后写入自定义单位。
+    final specAmount = double.tryParse(_specAmountController.text.trim());
+    final hasSpec =
+        specAmount != null && specAmount > 0 && _specUnitId != null;
     if (_selectedIngredient == null && !_createNewIngredient) {
       _showError(l10n.productSelectIngredientOrCreate);
       return;
@@ -823,6 +995,9 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           barcode: _barcodes.isNotEmpty ? _barcodes.first : null,
           aliases: _aliases,
           tags: _tags,
+          includeSpec: hasSpec,
+          specAmount: hasSpec ? specAmount : null,
+          specUnitId: hasSpec ? _specUnitId : null,
         );
         // 主条码随 updateProduct 提交；其余条码是子资源：新增直接生效，删除普通用户走审核
         final originalBarcodes = widget.product?.barcodes ?? const <String>[];
@@ -852,6 +1027,10 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             _specGroupId != (widget.product?.specGroupId)) {
           await _saveSpecGroupAssignment(widget.product!.id);
         }
+        // 包装单位换算（袋=1.2kg）同步为商品自定义默认单位（同名更新/新建）
+        if (hasSpec && _specPackageUnitId != null) {
+          await _syncSpecPackageUnit(widget.product!.id);
+        }
         if (!mounted) return;
         // 只有变更真正落地（管理员直写）才调和：普通用户的换绑走待审，可能被驳回
         if (ingredientChanged && !result.pending) {
@@ -871,7 +1050,10 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
           barcode: _barcodes.isNotEmpty ? _barcodes.first : null,
           aliases: _aliases,
           tags: _tags,
+          specAmount: hasSpec ? specAmount : null,
+          specUnitId: hasSpec ? _specUnitId : null,
         );
+        // 编辑同步包装单位换算走编辑分支；新建态由草稿统一落库
         for (final code in _barcodes.skip(1)) {
           await _productRepository.addBarcode(createdProduct.id, code);
         }
@@ -881,6 +1063,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       }
       if (!mounted) return;
       if (!_isEdit) {
+        // 包装单位换算（袋=1.2kg）→ 单位草稿一行（is_default），随草稿统一落库
+        _upsertSpecDraftFromForm();
         // 商品已创建（拿到 id）→ 把自定义单位 / 营养信息草稿一并落库
         if (_draftUnits.isNotEmpty || _draftNutrients.isNotEmpty) {
           await _persistDrafts(createdProduct!.id);
@@ -1033,6 +1217,14 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
             _draftNutrients = entries;
             _draftNutritionBasis = basis;
             return null;
+          },
+          // 拍照识别带回的包装名称：名称栏还空着时预填（用户可改；规格预览随之刷新）
+          onScanned: (result) {
+            final name = result.productName;
+            if (name != null && _nameController.text.trim().isEmpty && mounted) {
+              _nameController.text = name;
+              setState(() {});
+            }
           },
         ),
       ),
@@ -1461,11 +1653,99 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                       TextFormField(
                         controller: _nameController,
                         initialValue: null,
-                        onChanged: (_) => _scheduleSimilar(),
+                        onChanged: (_) {
+                          _scheduleSimilar();
+                          // 名称变化 → 规格建议 chips 刷新
+                          setState(() {});
+                        },
                         decoration: InputDecoration(
                           labelText: l10n.productName,
                           border: const OutlineInputBorder(),
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_specSuggestions.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final s in _specSuggestions)
+                                ActionChip(
+                                  label: Text(l10n.productSpecAdopt(
+                                      _specAmountText(s.amount), s.unit)),
+                                  onPressed: () => _adoptSpec(s),
+                                ),
+                            ],
+                          ),
+                        ),
+                      DropdownButtonFormField<int?>(
+                        initialValue: _specPackageUnitId,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText: l10n.productSpecPackageUnit,
+                          helperText: l10n.productSpecHint,
+                          border: const OutlineInputBorder(),
+                        ),
+                        items: [
+                          DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text(l10n.productSpecUnitNone),
+                          ),
+                          for (final u in _packUnits)
+                            DropdownMenuItem<int?>(
+                              value: u.id,
+                              child: Text(u.name),
+                            ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => _specPackageUnitId = value),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: TextFormField(
+                              controller: _specAmountController,
+                              initialValue: null,
+                              keyboardType: const TextInputType.numberWithOptions(
+                                  decimal: true),
+                              onChanged: (_) => setState(() {}),
+                              decoration: InputDecoration(
+                                labelText: l10n.productSpecAmount,
+                                border: const OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            flex: 3,
+                            child: DropdownButtonFormField<int?>(
+                              initialValue: _specUnitId,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: l10n.productSpecUnit,
+                                border: const OutlineInputBorder(),
+                              ),
+                              items: [
+                                DropdownMenuItem<int?>(
+                                  value: null,
+                                  child: Text(l10n.productSpecUnitNone),
+                                ),
+                                for (final u in _specUnits)
+                                  DropdownMenuItem<int?>(
+                                    value: u.id,
+                                    child: Text(u.name),
+                                  ),
+                              ],
+                              onChanged: (value) =>
+                                  setState(() => _specUnitId = value),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 16),
                       if (!_createNewIngredient) _buildIngredientField(),

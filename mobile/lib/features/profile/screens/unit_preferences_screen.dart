@@ -36,6 +36,7 @@ class _UnitPreferencesScreenState extends ConsumerState<UnitPreferencesScreen> {
   int? _massUnitId;
   int? _volumeUnitId;
   int? _priceUnitId;
+  bool _massJinAnnotation = false;
 
   @override
   void initState() {
@@ -59,6 +60,7 @@ class _UnitPreferencesScreenState extends ConsumerState<UnitPreferencesScreen> {
         _massUnitId = _validId(prefs?.massUnit?.id, units, 'mass');
         _volumeUnitId = _validId(prefs?.volumeUnit?.id, units, 'volume');
         _priceUnitId = _validId(prefs?.priceUnit?.id, units, null);
+        _massJinAnnotation = prefs?.massJinAnnotation ?? false;
       });
     } catch (_) {
       if (mounted) {
@@ -106,6 +108,9 @@ class _UnitPreferencesScreenState extends ConsumerState<UnitPreferencesScreen> {
     }
     if (_priceUnitId != prefs?.priceUnit?.id) {
       body['default_price_unit_id'] = _priceUnitId;
+    }
+    if (_massJinAnnotation != (prefs?.massJinAnnotation ?? false)) {
+      body['mass_jin_annotation'] = _massJinAnnotation;
     }
     if (body.isEmpty) {
       _toast(l10n.authNoChangesToSave);
@@ -229,6 +234,13 @@ class _UnitPreferencesScreenState extends ConsumerState<UnitPreferencesScreen> {
                       noneLabel: l10n.unitPreferencesNone,
                       items: _options(null).map((u) => _item(u, l10n)).toList(),
                       onChanged: (v) => setState(() => _priceUnitId = v),
+                    ),
+                    SwitchListTile(
+                      title: Text(l10n.unitPrefMassJinAnnotation),
+                      subtitle: Text(l10n.unitPrefMassJinAnnotationHint),
+                      value: _massJinAnnotation,
+                      onChanged: (v) => setState(() => _massJinAnnotation = v),
+                      contentPadding: EdgeInsets.zero,
                     ),
                   ],
                 ),

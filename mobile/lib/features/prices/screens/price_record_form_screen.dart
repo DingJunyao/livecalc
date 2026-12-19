@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../core/layout/shell_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../../../shared/screens/price_record_edit_screen.dart'
     show priceRecordUnits;
 import '../../merchants/models/merchant.dart';
@@ -18,6 +19,7 @@ import '../../../shared/widgets/barcode_scanner_sheet.dart';
 import '../../../shared/widgets/loading_overlay.dart';
 import '../../../shared/widgets/save_action_button.dart';
 import '../../../shared/utils/entity_unit_names.dart';
+import '../../../shared/utils/price_prefill.dart';
 import '../../profile/providers/save_button_position_provider.dart';
 import '../repositories/price_repository.dart';
 import '../providers/price_record_session_memory.dart';
@@ -61,6 +63,13 @@ class PriceRecordFormScreen extends ConsumerStatefulWidget {
   /// 测试注入：实体单位请求缝，供缺省 [loadEntityUnitNames] 使用（不走真实网络）。
   final EntityUnitsRequest? entityUnitsRequest;
 
+  /// 测试注入：商品规格加载器（缺省走商品详情接口）。
+  final Future<(double amount, String unitName)?> Function(int productId)?
+      productSpecLoader;
+
+  /// 测试注入：单位折算索引加载器（缺省走 GET /units/）。
+  final Future<UnitInfoIndex> Function()? unitInfoIndexLoader;
+
   const PriceRecordFormScreen({
     super.key,
     this.priceRepository,
@@ -72,6 +81,8 @@ class PriceRecordFormScreen extends ConsumerStatefulWidget {
     this.globalUnitNamesLoader,
     this.defaultUnitLoader,
     this.entityUnitsRequest,
+    this.productSpecLoader,
+    this.unitInfoIndexLoader,
   });
 
   @override
@@ -256,6 +267,7 @@ class _PriceRecordFormScreenState extends ConsumerState<PriceRecordFormScreen> {
 
   /// 选中商品后把单位下拉切到该商品（或其关联原料）的「默认单位」
   /// （单位编辑里的「设为默认」）。没有默认单位 / 读取失败时保持原值。
+  /// 随后做数量预填：规格 > 1 个记价偏好单位折算 > 1。
   Future<void> _applyEntityDefaultUnit(int productId, int? ingredientId) async {
     final unit =
         await (widget.defaultUnitLoader?.call(productId, ingredientId) ??
@@ -265,10 +277,52 @@ class _PriceRecordFormScreenState extends ConsumerState<PriceRecordFormScreen> {
               ingredientId: ingredientId,
               request: widget.entityUnitsRequest,
             ));
-    if (!mounted || unit == null || unit.isEmpty) return;
-    // 期间可能又换了商品：只在本商品仍是当前选中时落地
+    if (!mounted) return;
+    if (unit != null && unit.isNotEmpty) {
+      // 期间可能又换了商品：只在本商品仍是当前选中时落地
+      if (_selectedProduct?.id != productId) return;
+      setState(() => _unit = unit);
+    }
+    await _applyQuantityPrefill(productId);
+  }
+
+  /// 记价默认数量预填：商品规格（同类型可折算）>「1 个记价偏好单位」折算值
+  /// （偏好斤、当前单位 g → 预填 500）> 1。搜索结果行自带的规格优先（免再拉详情）。
+  int _quantityPrefillSeq = 0;
+  Future<void> _applyQuantityPrefill(int productId) async {
+    final selected = _selectedProduct;
+    final seq = ++_quantityPrefillSeq;
+    final fromRow = (selected != null && selected.id == productId && selected.specAmount != null)
+        ? (selected.specAmount!, selected.specUnitName ?? '')
+        : null;
+    final spec = fromRow ??
+        await (widget.productSpecLoader?.call(productId) ??
+            loadProductSpec(
+              productId: productId,
+              request: widget.entityUnitsRequest,
+            ));
+    final pricePrefUnitName =
+        ref.read(authProvider).user?.unitPreferences?.priceUnit?.abbreviation ??
+            '斤';
+    final unitIndex = await (widget.unitInfoIndexLoader?.call() ??
+        loadUnitInfoIndex(request: widget.entityUnitsRequest));
+    if (!mounted || seq != _quantityPrefillSeq) return;
     if (_selectedProduct?.id != productId) return;
-    setState(() => _unit = unit);
+    final quantity = defaultRecordQuantity(
+      spec: (spec != null && spec.$2.isNotEmpty)
+          ? (spec.$1, spec.$2)
+          : null,
+      currentUnit: _unit,
+      prefUnitName: pricePrefUnitName,
+      unitIndex: unitIndex,
+    );
+    setState(() => _quantityController.text = _formatQuantityText(quantity));
+  }
+
+  static String _formatQuantityText(double value) {
+    return value == value.roundToDouble()
+        ? value.round().toString()
+        : value.toString();
   }
 
   /// 价格单位下拉的「基准列表」：全局单位（GET /units/，与 web 同源），

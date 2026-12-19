@@ -263,6 +263,14 @@ class _IngredientFormScreenState extends ConsumerState<IngredientFormScreen> {
             _draftNutritionBasis = basis;
             return null;
           },
+          // 拍照识别带回的包装名称：名称栏还空着时预填（用户可改）
+          onScanned: (result) {
+            final name = result.productName;
+            if (name != null && _nameController.text.trim().isEmpty && mounted) {
+              _nameController.text = name;
+              setState(() {});
+            }
+          },
         ),
       ),
     );

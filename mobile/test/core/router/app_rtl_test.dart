@@ -21,6 +21,7 @@ import 'package:com_a4ding_livecalc/l10n/app_localizations.dart';
 import 'package:com_a4ding_livecalc/shared/models/nutrition.dart';
 import 'package:com_a4ding_livecalc/shared/screens/nutrition_edit_screen.dart';
 import 'package:com_a4ding_livecalc/shared/widgets/nutrition_card.dart';
+import '../../helpers/fake_nutrition_label_scan_repository.dart';
 
 class _PriceRepo extends PriceRepository {
   final List<PriceRecord> records;
@@ -184,7 +185,7 @@ void main() {
       (tester) async {
     await _pumpArabic(
       tester,
-      NutritionEditScreen(
+      NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         initialNutrients: const [],
         onSave: (_, __) async => null,
       ),

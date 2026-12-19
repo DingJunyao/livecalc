@@ -28,11 +28,15 @@ class UnitPreferences {
   final UnitPreference? volumeUnit;
   final UnitPreference? priceUnit;
 
+  /// 质量类数量按斤附注显示（「500g（= 1 斤）」）：仅展示层。
+  final bool massJinAnnotation;
+
   const UnitPreferences({
     this.energyUnit,
     this.massUnit,
     this.volumeUnit,
     this.priceUnit,
+    this.massJinAnnotation = false,
   });
 
   factory UnitPreferences.fromJson(Map<String, dynamic> json) {
@@ -47,6 +51,7 @@ class UnitPreferences {
       massUnit: pref('mass_unit'),
       volumeUnit: pref('volume_unit'),
       priceUnit: pref('price_unit'),
+      massJinAnnotation: json['mass_jin_annotation'] == true,
     );
   }
 }

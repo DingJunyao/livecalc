@@ -8,6 +8,7 @@ import 'package:com_a4ding_livecalc/shared/models/nutrition.dart';
 import 'package:com_a4ding_livecalc/shared/utils/nutrition_basis.dart';
 import 'package:com_a4ding_livecalc/shared/screens/nutrition_edit_screen.dart';
 import 'package:com_a4ding_livecalc/l10n/app_localizations.dart';
+import '../../helpers/fake_nutrition_label_scan_repository.dart';
 
 /// 带单位偏好的假登录态（编辑器从 authProvider 读能量单位偏好）。
 class _PrefAuthNotifier extends AuthNotifier {
@@ -29,7 +30,7 @@ void main() {
         locale: const Locale('zh', 'CN'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: NutritionEditScreen(
+        home: NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
           basisUnitsLoader: () async => const [],
           initialNutrients: const [
             NutrientEntry(key: 'energy', label: '能量', value: 120, unit: 'kcal'),
@@ -60,7 +61,7 @@ void main() {
       locale: const Locale('zh', 'CN'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: NutritionEditScreen(
+      home: NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         basisUnitsLoader: () async => const [],
         nutrition: const NutritionInfo(
           entityId: 8,
@@ -90,7 +91,7 @@ void main() {
       locale: const Locale('zh', 'CN'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: NutritionEditScreen(
+      home: NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         basisUnitsLoader: () async => const [],
         initialNutrients: const [
           NutrientEntry(
@@ -120,7 +121,7 @@ void main() {
         locale: const Locale('zh', 'CN'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: NutritionEditScreen(
+        home: NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
           basisUnitsLoader: () async => const [],
           initialNutrients: const [
             NutrientEntry(
@@ -168,7 +169,7 @@ void main() {
       locale: const Locale('zh', 'CN'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: NutritionEditScreen(
+      home: NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         entityType: 'ingredient',
         entityId: 0,
         basisUnitsLoader: () async => const ['袋', 'g', 'mL'],
@@ -214,7 +215,7 @@ void main() {
           locale: const Locale('zh', 'CN'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: NutritionEditScreen(
+          home: NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
             entityType: 'ingredient',
             entityId: 0,
             basisUnitsLoader: () async => const [],
@@ -237,7 +238,7 @@ void main() {
       locale: const Locale('zh', 'CN'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: NutritionEditScreen(
+      home: NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         entityType: 'product',
         entityId: 42,
         basisUnitsLoader: () async => const ['袋', 'g', 'mL'],
@@ -280,7 +281,7 @@ void main() {
       locale: const Locale('zh', 'CN'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: NutritionEditScreen(
+      home: NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
         entityType: 'ingredient',
         entityId: 5,
         basisUnitsLoader: () async => const [],

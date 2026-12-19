@@ -3744,4 +3744,153 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get productSpecGroupUpdated => 'Spec group updated';
+
+  @override
+  String productSpecAdopt(Object amount, Object unit) {
+    return 'Use $amount $unit';
+  }
+
+  @override
+  String get productSpecAmount => 'Spec amount';
+
+  @override
+  String get productSpecUnit => 'Spec unit';
+
+  @override
+  String get productSpecUnitNone => 'None';
+
+  @override
+  String get productSpecHint =>
+      'Pick the package unit (bag/box/bottle…) by hand; amount × spec unit (e.g. 1 bag = 1.2 kg) → saved as default custom unit; leave blank for bulk';
+
+  @override
+  String get productSpecPairRequired =>
+      'Spec amount and unit must be filled together';
+
+  @override
+  String priceJinAnnotation(Object value) {
+    return ' (= $value jin)';
+  }
+
+  @override
+  String get unitPrefMassJinAnnotation => 'Annotate mass quantities in jin';
+
+  @override
+  String get unitPrefMassJinAnnotationHint =>
+      'Mass quantities on records show a jin note at exact half-jin steps, e.g. \"500 g (= 1 jin)\". Display only.';
+
+  @override
+  String get productCreateVariants => 'Create group variants';
+
+  @override
+  String productCreateVariantsHint(Object name) {
+    return 'Creates variant products in the same spec group for \"$name\" (one tier per line)';
+  }
+
+  @override
+  String get productVariantsInputLabel => 'Variant tiers';
+
+  @override
+  String get productVariantsInputPlaceholder =>
+      'Regular\nOrganic\nFrost-kissed';
+
+  @override
+  String get productCreateVariantsNote =>
+      'Name = base + tier + source spec; copies spec & group, skips barcodes/aliases';
+
+  @override
+  String productVariantsCreated(Object count) {
+    return 'Created $count variant products';
+  }
+
+  @override
+  String get productCreateVariantsFailed =>
+      'Failed to create variants, please retry';
+
+  @override
+  String get productsAggregateByGroup => 'Aggregate by spec group';
+
+  @override
+  String productsGroupVariantsCount(Object count) {
+    return '$count tiers on this page';
+  }
+
+  @override
+  String get productSpecPackageUnit => 'Package unit';
+
+  @override
+  String get nutritionScanButton => 'Scan label';
+
+  @override
+  String get nutritionScanTakePhoto => 'Take photo';
+
+  @override
+  String get nutritionScanPickImage => 'Choose photo';
+
+  @override
+  String get nutritionScanCropTitle => 'Frame the nutrition label';
+
+  @override
+  String get nutritionScanRecognizing => 'Recognising…';
+
+  @override
+  String nutritionScanRemaining(int count) {
+    return '$count left today';
+  }
+
+  @override
+  String get nutritionScanLimitReached => 'Today\'s AI attempts are used up';
+
+  @override
+  String nutritionScanApplied(int count) {
+    return 'Recognised $count nutrients; check them before saving';
+  }
+
+  @override
+  String nutritionScanProductNameApplied(Object name) {
+    return 'Name filled in from the package as “$name”; you can edit it';
+  }
+
+  @override
+  String get nutritionScanPickFailed =>
+      'Could not read the image; try another one';
+
+  @override
+  String get nutritionScanFailed => 'Recognition failed; try again later';
+
+  @override
+  String get nutritionScanUnitMissing => 'not stated';
+
+  @override
+  String get nutritionScanPrivacy =>
+      'The photo is sent to the AI service for this recognition only';
+
+  @override
+  String nutritionScanWarnValueUnreadable(Object name) {
+    return 'The value for “$name” could not be read and was skipped';
+  }
+
+  @override
+  String nutritionScanWarnUnitUnknown(Object name, Object unit) {
+    return 'The unit for “$name” could not be read ($unit) and it was skipped';
+  }
+
+  @override
+  String nutritionScanWarnDuplicate(Object name) {
+    return '“$name” appears more than once; only the first one was kept';
+  }
+
+  @override
+  String nutritionScanWarnBound(Object name, Object bound, Object value) {
+    return '“$name” is labelled “$bound”; entered as $value, please check';
+  }
+
+  @override
+  String nutritionScanWarnUnreadable(Object name) {
+    return '“$name” could not be recognised; add it manually';
+  }
+
+  @override
+  String get nutritionScanWarnBasisFallback =>
+      'The nutrition basis could not be read; filled in as per 100 g, please check';
 }

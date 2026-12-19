@@ -6,6 +6,7 @@ import 'package:com_a4ding_livecalc/shared/models/nutrition.dart';
 import 'package:com_a4ding_livecalc/shared/screens/nutrition_edit_screen.dart';
 import 'package:com_a4ding_livecalc/shared/widgets/nutrition_card.dart';
 import 'package:go_router/go_router.dart';
+import '../../helpers/fake_nutrition_label_scan_repository.dart';
 
 /// 合并值（详情卡展示用：商品自定义 + 原料继承），编辑器**不应**预填它。
 NutritionInfo _merged() => const NutritionInfo(
@@ -53,7 +54,7 @@ Widget _app({required NutritionInfo nutrition, NutritionInfo? editorNutrition}) 
         path: '/entities/:entityType/:entityId/nutrition',
         builder: (_, state) {
           final args = state.extra! as NutritionEditArguments;
-          return NutritionEditScreen(
+          return NutritionEditScreen(scanRepository: const FakeNutritionLabelScanRepository(), 
             entityType: args.entityType,
             entityId: args.entityId,
             entityName: args.entityName,

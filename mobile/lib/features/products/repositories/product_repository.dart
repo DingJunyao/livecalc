@@ -272,6 +272,8 @@ class ProductRepository {
     String? barcode,
     List<String> aliases = const [],
     List<String> tags = const [],
+    double? specAmount,
+    int? specUnitId,
   }) async {
     final payload = <String, dynamic>{
       'name': name,
@@ -280,6 +282,8 @@ class ProductRepository {
     if (barcode != null && barcode.isNotEmpty) payload['barcode'] = barcode;
     if (aliases.isNotEmpty) payload['aliases'] = aliases;
     if (tags.isNotEmpty) payload['tags'] = tags;
+    if (specAmount != null) payload['spec_amount'] = specAmount;
+    if (specUnitId != null) payload['spec_unit_id'] = specUnitId;
     final response = await _client.dio.post('/products/entity', data: payload);
     return Product.fromJson(response.data as Map<String, dynamic>);
   }
@@ -320,6 +324,9 @@ class ProductRepository {
     String? barcode,
     List<String>? aliases,
     List<String>? tags,
+    double? specAmount,
+    int? specUnitId,
+    bool includeSpec = false,
   }) async {
     final payload = <String, dynamic>{};
     if (name != null) payload['name'] = name;
@@ -327,6 +334,11 @@ class ProductRepository {
     if (barcode != null) payload['barcode'] = barcode;
     if (aliases != null) payload['aliases'] = aliases;
     if (tags != null) payload['tags'] = tags;
+    // includeSpec=true 时成对提交（可同时为 null=清除）；后端对半对也归一为空
+    if (includeSpec) {
+      payload['spec_amount'] = specAmount;
+      payload['spec_unit_id'] = specUnitId;
+    }
     final response =
         await _client.dio.put('/products/entity/$id', data: payload);
     final data = response.data as Map<String, dynamic>;

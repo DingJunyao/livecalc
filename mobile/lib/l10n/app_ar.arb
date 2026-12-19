@@ -2654,5 +2654,141 @@
   "productSpecGroupEdit": "تعديل مجموعة الأحجام",
   "@productSpecGroupEdit": {},
   "productSpecGroupUpdated": "تم تحديث مجموعة الأحجام",
-  "@productSpecGroupUpdated": {}
+  "@productSpecGroupUpdated": {},
+  "productSpecAdopt": "استخدام {amount} {unit}",
+  "@productSpecAdopt": {
+    "placeholders": {
+      "amount": {},
+      "unit": {}
+    }
+  },
+  "productSpecAmount": "كمية المواصفة",
+  "@productSpecAmount": {},
+  "productSpecUnit": "وحدة المواصفة",
+  "@productSpecUnit": {},
+  "productSpecUnitNone": "بدون",
+  "@productSpecUnitNone": {},
+  "productSpecHint": "اختر وحدة العبوة (كيس/علبة/زجاجة…) يدويًا؛ الكمية × وحدة المواصفة (مثل 1 كيس = 1.2 كجم) → تُحفظ كوحدة مخصصة افتراضية؛ اتركها فارغة للسائب",
+  "@productSpecHint": {},
+  "productSpecPairRequired": "يجب إدخال كمية المواصفة ووحدتها معاً",
+  "@productSpecPairRequired": {},
+  "priceJinAnnotation": " (= {value} جان)",
+  "@priceJinAnnotation": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "unitPrefMassJinAnnotation": "إظهار الجين للكميات الكتلية",
+  "@unitPrefMassJinAnnotation": {},
+  "unitPrefMassJinAnnotationHint": "تظهر الكميات الكتلية في السجلات بتحويل الجين عند نصف الجين بالضبط، مثل \"500 غ (= 1 جان)\". للعرض فقط.",
+  "@unitPrefMassJinAnnotationHint": {},
+  "productCreateVariants": "إنشاء متغيرات المجموعة",
+  "@productCreateVariants": {},
+  "productCreateVariantsHint": "سينشئ منتجات متغيرة في نفس مجموعة المواصفات لـ\"{name}\" (فئة واحدة لكل سطر)",
+  "@productCreateVariantsHint": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "productVariantsInputLabel": "فئات المتغيرات",
+  "@productVariantsInputLabel": {},
+  "productVariantsInputPlaceholder": "عادي\nعضوي\nمستوي بالصقيع",
+  "@productVariantsInputPlaceholder": {},
+  "productCreateVariantsNote": "الاسم = الأساس + الفئة + مواصفة الأصل؛ ينسخ المواصفة والمجموعة ويستثني الباركودات والأسماء البديلة",
+  "@productCreateVariantsNote": {},
+  "productVariantsCreated": "تم إنشاء {count} منتج متغير",
+  "@productVariantsCreated": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "productCreateVariantsFailed": "فشل إنشاء المتغيرات، يُرجى إعادة المحاولة",
+  "@productCreateVariantsFailed": {},
+  "productsAggregateByGroup": "التجميع حسب مجموعة المواصفات",
+  "@productsAggregateByGroup": {},
+  "productsGroupVariantsCount": "{count} فئة في هذه الصفحة",
+  "@productsGroupVariantsCount": {
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "productSpecPackageUnit": "وحدة العبوة",
+  "@productSpecPackageUnit": {},
+  "nutritionScanButton": "التعرّف بالكاميرا",
+  "@nutritionScanButton": {},
+  "nutritionScanTakePhoto": "التقاط صورة",
+  "@nutritionScanTakePhoto": {},
+  "nutritionScanPickImage": "اختيار صورة",
+  "@nutritionScanPickImage": {},
+  "nutritionScanCropTitle": "تحديد ملصق التغذية",
+  "@nutritionScanCropTitle": {},
+  "nutritionScanRecognizing": "جارٍ التعرّف…",
+  "@nutritionScanRecognizing": {},
+  "nutritionScanRemaining": "المتبقي اليوم: {count}",
+  "@nutritionScanRemaining": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nutritionScanLimitReached": "استُنفدت محاولات الذكاء الاصطناعي اليوم",
+  "@nutritionScanLimitReached": {},
+  "nutritionScanApplied": "تم التعرّف على {count} عنصرًا غذائيًا، يرجى التحقق منها قبل الحفظ",
+  "@nutritionScanApplied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nutritionScanProductNameApplied": "تمت تعبئة الاسم من العبوة «{name}»، يمكنك تعديله",
+  "@nutritionScanProductNameApplied": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "nutritionScanPickFailed": "تعذّرت قراءة الصورة، جرّب صورة أخرى",
+  "@nutritionScanPickFailed": {},
+  "nutritionScanFailed": "فشل التعرّف، يرجى المحاولة لاحقًا",
+  "@nutritionScanFailed": {},
+  "nutritionScanUnitMissing": "غير مذكور",
+  "@nutritionScanUnitMissing": {},
+  "nutritionScanPrivacy": "تُرسل الصورة إلى خدمة الذكاء الاصطناعي لهذا التعرّف فقط",
+  "@nutritionScanPrivacy": {},
+  "nutritionScanWarnValueUnreadable": "تعذّرت قراءة قيمة «{name}» ولم تُسجّل",
+  "@nutritionScanWarnValueUnreadable": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "nutritionScanWarnUnitUnknown": "تعذّرت قراءة وحدة «{name}» ({unit}) ولم تُسجّل",
+  "@nutritionScanWarnUnitUnknown": {
+    "placeholders": {
+      "name": {},
+      "unit": {}
+    }
+  },
+  "nutritionScanWarnDuplicate": "«{name}» مذكور أكثر من مرة، تم الاحتفاظ بالأول فقط",
+  "@nutritionScanWarnDuplicate": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "nutritionScanWarnBound": "«{name}» مذكور بحد «{bound}»، سُجّل بقيمة {value}، يرجى التحقق",
+  "@nutritionScanWarnBound": {
+    "placeholders": {
+      "name": {},
+      "bound": {},
+      "value": {}
+    }
+  },
+  "nutritionScanWarnUnreadable": "لم يتم التعرف على «{name}»، يرجى إضافته يدويًا",
+  "@nutritionScanWarnUnreadable": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "nutritionScanWarnBasisFallback": "تعذّرت قراءة أساس التغذية، تمت تعبئته «لكل 100 غ»، يرجى التحقق",
+  "@nutritionScanWarnBasisFallback": {}
 }
